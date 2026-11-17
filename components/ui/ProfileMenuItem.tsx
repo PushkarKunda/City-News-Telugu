@@ -1,11 +1,10 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Switch } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { useTheme } from '@/hooks/useTheme';
 
 interface ProfileMenuItemProps {
-  iconName: keyof typeof MaterialIcons.glyphMap;
+  iconName: IconName;
   title: string;
   badgeCount?: number;
   trailingText?: string;
@@ -25,8 +24,7 @@ export function ProfileMenuItem({
   onToggle,
   onPress,
 }: ProfileMenuItemProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
 
   return (
     <TouchableOpacity
@@ -37,7 +35,7 @@ export function ProfileMenuItem({
     >
       <View style={styles.leftSection}>
         <View style={[styles.iconContainer, { backgroundColor: colors.primaryLight }]}>
-          <MaterialIcons name={iconName} size={20} color={colors.primary} />
+          <Icon name={iconName} size={20} color={colors.primary} />
         </View>
         <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       </View>
@@ -61,7 +59,7 @@ export function ProfileMenuItem({
             thumbColor={'#fff'}
           />
         ) : (
-          <MaterialIcons name="chevron-right" size={20} color={colors.textTertiary} />
+          <Icon name="chevron-right" size={20} color={colors.textTertiary} />
         )}
       </View>
     </TouchableOpacity>

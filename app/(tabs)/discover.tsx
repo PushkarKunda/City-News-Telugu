@@ -1,9 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
-import { MaterialIcons, Ionicons, Feather } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
+import { useTheme } from '@/hooks/useTheme';
+import { Icon } from '@/components/ui/icons';
 import { Spacing, BorderRadius } from '@/constants/Spacing';
 import { Typography } from '@/constants/Typography';
 
@@ -43,8 +42,7 @@ const TOPIC_STYLES: Record<string, {
 };
 
 export default function DiscoverScreen() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -131,7 +129,7 @@ export default function DiscoverScreen() {
       {/* Search Bar Container */}
       <View style={styles.searchBarContainer}>
         <View style={[styles.searchBar, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
-          <MaterialIcons name="search" size={20} color={colors.textTertiary} style={styles.searchIcon} />
+          <Icon name="search" size={20} color={colors.textTertiary} style={styles.searchIcon} />
           <TextInput
             style={[styles.searchInput, { color: colors.text }]}
             placeholder="Search news, topics, or hashtags..."
@@ -142,7 +140,7 @@ export default function DiscoverScreen() {
           />
           {searchQuery.length > 0 && (
             <TouchableOpacity onPress={() => setSearchQuery('')} style={{ padding: 4 }}>
-              <Ionicons name="close-circle" size={16} color={colors.textTertiary} />
+              <Icon name="close-circle" size={16} color={colors.textTertiary} />
             </TouchableOpacity>
           )}
         </View>
@@ -198,7 +196,7 @@ export default function DiscoverScreen() {
                                 {item.news_uid ? 'News' : 'Post'}
                               </Text>
                             </View>
-                            <MaterialIcons name="chevron-right" size={20} color={colors.textTertiary} />
+                            <Icon name="chevron-right" size={20} color={colors.textTertiary} />
                           </TouchableOpacity>
                           {index < searchResults.length - 1 && <View style={[styles.divider, { backgroundColor: colors.divider }]} />}
                         </React.Fragment>
@@ -235,7 +233,7 @@ export default function DiscoverScreen() {
                       <Text style={[styles.itemTitle, { color: colors.primary }]}>{item.title}</Text>
                       <Text style={[styles.itemSubtitle, { color: colors.textTertiary }]}>{`${item.views} views`}</Text>
                     </View>
-                    <Ionicons name="trending-up-outline" size={20} color={colors.textTertiary} />
+                    <Icon name="trending-up-outline" size={20} color={colors.textTertiary} />
                   </TouchableOpacity>
                   {index < Math.min(trendingNews.length, 5) - 1 && <View style={[styles.divider, { backgroundColor: colors.divider }]} />}
                 </React.Fragment>
@@ -280,9 +278,9 @@ export default function DiscoverScreen() {
                 >
                   <View style={[styles.iconContainer, { backgroundColor: topic.iconBg }]}>
                     {topic.iconType === 'feather' ? (
-                      <Feather name={topic.iconName} size={20} color={topic.iconColor} />
+                      <Icon name={topic.iconName} size={20} color={topic.iconColor} />
                     ) : (
-                      <Ionicons name={topic.iconName} size={20} color={topic.iconColor} />
+                      <Icon name={topic.iconName} size={20} color={topic.iconColor} />
                     )}
                   </View>
                   <Text style={[styles.gridItemText, { color: colors.text }]}>{topic.title}</Text>
@@ -322,13 +320,13 @@ export default function DiscoverScreen() {
                 <React.Fragment key={locality.id}>
                   <TouchableOpacity style={[styles.localityItem, { backgroundColor: colors.surface }]}>
                     <View style={[styles.localityIconContainer, { backgroundColor: colors.background }]}>
-                      <MaterialIcons name="location-on" size={20} color={colors.textSecondary} />
+                      <Icon name="location-on" size={20} color={colors.textSecondary} />
                     </View>
                     <View style={styles.listItemContent}>
                       <Text style={[styles.localityTitle, { color: colors.text }]}>{locality.name}</Text>
                       <Text style={[styles.localitySubtitle, { color: colors.primary }]}>{locality.count}</Text>
                     </View>
-                    <MaterialIcons name="chevron-right" size={20} color={colors.textTertiary} />
+                    <Icon name="chevron-right" size={20} color={colors.textTertiary} />
                   </TouchableOpacity>
                 </React.Fragment>
               ))}

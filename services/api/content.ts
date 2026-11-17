@@ -16,11 +16,17 @@ export interface AdvertisementTargeting {
 
 export interface Advertisement {
     ad_id: number;
+    /** Feed responses return the same id as `id` instead of `ad_id`. */
+    id?: number;
     title: string;
     image_url: string;
     original_image_url?: string | null;
     thumbnail_url?: string | null;
     placement: string;
+    /** Creative format, e.g. 'vertical_card' (9:16 full-card feed ad). */
+    ad_format?: string;
+    /** Intended creative aspect ratio, e.g. '9:16'. */
+    aspect_ratio?: string;
     start_date: string;
     end_date: string;
     redirect_url: string;
@@ -144,6 +150,22 @@ export const contentApi = {
         return await request<Advertisement[]>({
             url: API_ROUTES.content.advertisements,
             method: 'GET',
+        });
+    },
+
+    /**
+     * POST /content/:type/:id/flag
+     * Report a news article, post or other content for moderation.
+     */
+    flagContent: async (
+        type: 'news' | 'post',
+        id: string,
+        reason: string,
+    ): Promise<unknown> => {
+        return await request<unknown>({
+            url: API_ROUTES.content.flagContent(type, id),
+            method: 'POST',
+            data: { reason },
         });
     },
 

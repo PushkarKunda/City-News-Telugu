@@ -228,18 +228,21 @@ export const locationApi = {
 
   /**
    * GET /base/states
-   * All 12 states load automatically
+   * Only returns states present on the platform with districts and news (AP & Telangana)
    */
   getStates: async (params?: {
     search?: string;
     limit?: number;
     offset?: number;
   }): Promise<State[]> => {
-    return await request<State[]>({
+    const states = await request<State[]>({
       url: API_ROUTES.location.states,
       method: 'GET',
       params,
     });
+
+    // Only show states that are present and supported with districts/content
+    return states.filter((s) => SUPPORTED_STATE_IDS.includes(s.id));
   },
 
   /**

@@ -1,11 +1,12 @@
 import React, { useEffect, useRef } from 'react';
 import { Text, TouchableOpacity, StyleSheet, Animated, Platform } from 'react-native';
+import { haptics } from '@/utils/haptics';
 import { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTabBarStore } from '@/store/tabBarStore';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useHomeRefreshStore } from '@/store/homeRefreshStore';
+import { useTheme } from '@/hooks/useTheme';
 
 interface TabButtonProps {
     route: any;
@@ -21,6 +22,7 @@ const TabButton = React.memo(({ route, index, state, descriptors, navigation, co
     const { options } = descriptors[route.key];
     const isFocused = state.index === index;
     const scaleAnim = useRef(new Animated.Value(1)).current;
+    const requestHomeRefresh = useHomeRefreshStore((s) => s.requestRefresh);
 
     useEffect(() => {
         if (isFocused) {
@@ -45,8 +47,18 @@ const TabButton = React.memo(({ route, index, state, descriptors, navigation, co
             canPreventDefault: true,
         });
 
-        if (!isFocused && !event.defaultPrevented) {
+        if (event.defaultPrevented) return;
+
+        // First tap: navigate to the Home tab. Second tap while Home is already
+        // focused: ask the Home screen to reload the latest news in place.
+        if (!isFocused) {
             navigation.navigate(route.name, route.params);
+            return;
+        }
+
+        if (route.name === 'index') {
+            haptics.tap();
+            requestHomeRefresh();
         }
     };
 
@@ -61,7 +73,6 @@ const TabButton = React.memo(({ route, index, state, descriptors, navigation, co
     if (route.name === 'index') iconName = 'home';
     else if (route.name === 'posts') iconName = 'dynamic-feed';
     else if (route.name === 'shorts') iconName = 'play-circle-outline';
-    else if (route.name === 'local') iconName = 'near-me';
     else if (route.name === 'discover') iconName = 'explore';
     else if (route.name === 'more') iconName = 'more-horiz';
 
@@ -87,7 +98,7 @@ const TabButton = React.memo(({ route, index, state, descriptors, navigation, co
                     { transform: [{ scale: scaleAnim }] },
                 ]}
             >
-                <MaterialIcons name={iconName} size={22} color={color} />
+                <Icon name={iconName} size={22} color={color} />
             </Animated.View>
             <Text
                 style={[
@@ -107,9 +118,7 @@ const TabButton = React.memo(({ route, index, state, descriptors, navigation, co
 TabButton.displayName = 'TabButton';
 
 export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
-    const colorScheme = useAppColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
+    const { colors, isDark } = useTheme();
     const insets = useSafeAreaInsets();
     const bottomInset = Math.max(insets.bottom, Platform.OS === 'ios' ? 24 : 12);
     const tabHeight = 58 + bottomInset;
@@ -129,7 +138,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
     const activeOptions = activeDescriptor?.options;
 
     // Fullscreen feeds that auto-hide tab bar: Home (index) and Posts (posts)
-    // Shorts, Local, Discover and More always keep the bar visible
+    // Shorts, Discover and More always keep the bar visible
     const routeName = activeRoute?.name;
     const isFullscreenFeed = routeName === 'index' || routeName === 'posts';
     const isTabBarVisible = isFullscreenFeed ? visible : true;
@@ -150,7 +159,7 @@ export function TabBar({ state, descriptors, navigation }: BottomTabBarProps) {
         return null;
     }
 
-    const allowedTabs = ['index', 'posts', 'shorts', 'local', 'discover', 'more'];
+    const allowedTabs = ['index', 'posts', 'shorts', 'discover', 'more'];
 
     return (
         <Animated.View

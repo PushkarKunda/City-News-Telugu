@@ -4,17 +4,14 @@ import {
   BackHandler, ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter, useNavigation } from 'expo-router';
-import { Colors } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useState } from 'react';
 
 export default function CompleteScreen() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const router = useRouter();
   const navigation = useNavigation();
   const user = useAuthStore((state) => state.user);
@@ -99,7 +96,7 @@ export default function CompleteScreen() {
 
         <Animated.View style={[styles.successIconOuter, { backgroundColor: colors.primaryLight, transform: [{ scale: scaleAnim }] }]}>
           <View style={[styles.successIconInner, { backgroundColor: colors.primary }]}>
-            <MaterialIcons name="check" size={48} color="#FFF" />
+            <Icon name="check" size={48} color="#FFF" />
           </View>
         </Animated.View>
       </View>
@@ -124,7 +121,7 @@ export default function CompleteScreen() {
             ]}
           >
             <View style={styles.summaryIcon}>
-              <MaterialIcons name={item.icon} size={20} color={colors.primary} />
+              <Icon name={item.icon} size={20} color={colors.primary} />
             </View>
             <View style={styles.summaryText}>
               <Text style={[styles.summaryLabel, { color: colors.textTertiary }]}>

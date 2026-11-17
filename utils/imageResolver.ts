@@ -127,6 +127,39 @@ export function getNewsImageSource(url?: string | null) {
   return { uri: upgradeImageResolution(url), headers: { Accept: 'image/webp,image/*;q=0.8' } };
 }
 
+export interface OptimizeImageOptions {
+  /** Target width in px. Defaults to 360 (fast, ~5–10 KB for a WebP). */
+  width?: number;
+  /** Encoder quality 1–100. Defaults to 30. */
+  quality?: number;
+}
+
+/**
+ * Requests a much smaller variant of a Supabase Storage image.
+ *
+ * Supabase's render endpoint resizes/re-encodes on the CDN, so the device only
+ * downloads a lightweight WebP instead of the original upload. URLs that are
+ * not served from Supabase Storage are returned unchanged (callers should keep
+ * the original URL as an `onError` fallback in case transforms are disabled on
+ * the project).
+ */
+export function optimizeImageUrl(url?: string | null, options: OptimizeImageOptions = {}): string {
+  if (!url || typeof url !== 'string') return '';
+  const cleaned = upgradeImageResolution(url);
+  const { width = 360, quality = 25 } = options;
+
+  if (!cleaned.includes('supabase.co')) return cleaned;
+  if (!cleaned.includes('/storage/v1/object/public/')) return cleaned;
+  if (cleaned.includes('/storage/v1/render/image/public/')) return cleaned;
+
+  const renderUrl = cleaned.replace(
+    '/storage/v1/object/public/',
+    '/storage/v1/render/image/public/'
+  );
+  const separator = renderUrl.includes('?') ? '&' : '?';
+  return `${renderUrl}${separator}width=${Math.round(width)}&quality=${Math.round(quality)}`;
+}
+
 /**
  * Resolves an advertisement image URL with fallback.
  */

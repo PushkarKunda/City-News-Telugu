@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import Constants from 'expo-constants';
 import { useAuthStore } from '@/store/authStore';
+import { googleSignOut } from '@/services/firebase';
 import { BackendLoginResponse, getUserFacingError } from '@/services/api';
 
 interface ExpoConfig {
@@ -65,6 +66,9 @@ export function useGoogleFirebaseAuth(options: UseGoogleFirebaseAuthOptions = {}
 
     try {
       await GoogleSignin.hasPlayServices();
+      // Clear any cached Google account first so the account picker is shown
+      // on every sign-in attempt, not just the first one.
+      await googleSignOut();
       const userInfo = await GoogleSignin.signIn();
 
       // Handle v16+ cancellation response

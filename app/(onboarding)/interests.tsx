@@ -10,15 +10,14 @@ import {
   Platform,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter, usePathname } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useCategoriesAll } from '@/hooks/useApi';
 import { usersApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore'; // ✅ Added
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { SelectListSkeleton } from '@/components/ui/SkeletonScreens';
 import { useAppAlert } from '@/components/AppAlert';
 
@@ -78,9 +77,7 @@ export default function InterestsScreen() {
   const { alert, AlertComponent } = useAppAlert();
   const router = useRouter();
   const pathname = usePathname();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark, scheme: colorScheme } = useTheme();
 
   const isEditMode = pathname.includes('edit-profile');
 
@@ -260,7 +257,7 @@ export default function InterestsScreen() {
           onPress={() => router.back()}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={24} color={colors.primary} />
+          <Icon name="arrow-back" size={24} color={colors.primary} />
         </TouchableOpacity>
 
         <Text
@@ -364,13 +361,13 @@ export default function InterestsScreen() {
                         ]}
                       >
                         {topic.iconType === 'feather' ? (
-                          <Feather
+                          <Icon
                             name={topic.iconName}
                             size={20}
                             color={isSelected ? '#FFF' : topic.iconColor}
                           />
                         ) : (
-                          <Ionicons
+                          <Icon
                             name={topic.iconName}
                             size={20}
                             color={isSelected ? '#FFF' : topic.iconColor}
@@ -384,7 +381,7 @@ export default function InterestsScreen() {
                             {topic.name}
                           </Text>
                           {isSelected && (
-                            <Ionicons
+                            <Icon
                               name="checkmark-circle"
                               size={20}
                               color={topic.iconColor}
@@ -415,13 +412,13 @@ export default function InterestsScreen() {
                           ]}
                         >
                           {topic.iconType === 'feather' ? (
-                            <Feather
+                            <Icon
                               name={topic.iconName}
                               size={20}
                               color={isSelected ? '#FFF' : topic.iconColor}
                             />
                           ) : (
-                            <Ionicons
+                            <Icon
                               name={topic.iconName}
                               size={20}
                               color={isSelected ? '#FFF' : topic.iconColor}
@@ -435,7 +432,7 @@ export default function InterestsScreen() {
                           {topic.name}
                         </Text>
                         {isSelected && (
-                          <Ionicons
+                          <Icon
                             name="checkmark-circle"
                             size={20}
                             color={topic.iconColor}
@@ -507,7 +504,7 @@ export default function InterestsScreen() {
                 ? `Select ${MIN_SELECTIONS - selectedTopics.length} more`
                 : 'Continue'}
             </Text>
-            <Feather
+            <Icon
               name="chevron-right"
               size={16}
               color="#FFF"

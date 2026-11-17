@@ -15,10 +15,9 @@ import {
   KeyboardAvoidingView,
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { Colors } from '@/constants/Colors';
-import { Ionicons, FontAwesome5 } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useAuthStore, isEmailVerified, isUserGoogleLinked, computeIsPublisher } from '@/store/authStore';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -39,9 +38,7 @@ import InitialsAvatar from '@/components/InitialsAvatar';
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
 export default function ProfileScreen() {
-  const colorScheme = useAppColorScheme();
-  const isDark = colorScheme === 'dark';
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -86,10 +83,7 @@ export default function ProfileScreen() {
   const { mutate: deletePostMutate } = useDeletePost();
 
   const handleDeleteUserPost = (postUid: string) => {
-    alert(
-      'Delete Post',
-      'Are you sure you want to delete this post? This action cannot be undone.',
-      [
+    alert.error('Delete Post', 'Are you sure you want to delete this post? This action cannot be undone.', [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
@@ -99,16 +93,15 @@ export default function ProfileScreen() {
               onSuccess: () => {
                 setPosts((prev) => prev.filter((p) => p.post_uid !== postUid));
                 setSelectedPost(null);
-                alert('Success', 'Post deleted successfully.', [{ text: 'OK' }], { icon: 'checkmark-circle', iconColor: '#10B981' });
+                alert.success('Success', 'Post deleted successfully.');
               },
               onError: (err: any) => {
-                alert('Error', getUserFacingError(err, 'Failed to delete post.'), [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+                alert.error('Error', getUserFacingError(err, 'Failed to delete post.'));
               },
             });
           },
         },
       ],
-      { icon: 'trash-outline', iconColor: '#EF4444' }
     );
   };
 
@@ -333,7 +326,7 @@ export default function ProfileScreen() {
       const { status: cameraRollStatus } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       const { status: cameraStatus } = await ImagePicker.requestCameraPermissionsAsync();
       if (cameraRollStatus !== 'granted' || cameraStatus !== 'granted') {
-        alert('Permission Denied', 'Sorry, we need camera and library permissions to change profile pictures.', [{ text: 'OK' }], { icon: 'lock-closed-outline', iconColor: '#F59E0B' });
+        alert.warning('Permission Denied', 'Sorry, we need camera and library permissions to change profile pictures.');
         return false;
       }
       return true;
@@ -392,15 +385,10 @@ export default function ProfileScreen() {
       // refresh the aggregate instead of leaving the bar on its old value.
       void refetchProfileScreen();
 
-      alert('Success', 'Profile picture updated successfully!', [{ text: 'OK' }], { icon: 'checkmark-circle', iconColor: '#10B981' });
+      alert.success('Success', 'Profile picture updated successfully!');
     } catch (error: any) {
       console.error('[profile] Avatar upload failed:', error);
-      alert(
-        'Upload Failed',
-        getUserFacingError(error, 'Failed to upload profile picture. Please try again.'),
-        [{ text: 'OK' }],
-        { icon: 'alert-circle', iconColor: '#EF4444' }
-      );
+      alert.error('Upload Failed', getUserFacingError(error, 'Failed to upload profile picture. Please try again.'));
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -421,7 +409,7 @@ export default function ProfileScreen() {
         await uploadAndSaveAvatar(result.assets[0].uri);
       }
     } catch {
-      alert('Error', 'Could not open camera.', [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+      alert.error('Error', 'Could not open camera.');
     }
   };
 
@@ -440,7 +428,7 @@ export default function ProfileScreen() {
         await uploadAndSaveAvatar(result.assets[0].uri);
       }
     } catch {
-      alert('Error', 'Could not open gallery.', [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+      alert.error('Error', 'Could not open gallery.');
     }
   };
 
@@ -465,18 +453,13 @@ export default function ProfileScreen() {
       const requirementList = missingRequirements.length > 0
         ? missingRequirements.map((r) => `• ${r.replace(/_/g, ' ')}`).join('\n')
         : 'Publisher access is granted by the City News Telugu team from the admin portal.';
-      alert(
-        'Requirements Not Met',
-        `Publisher access is not available yet.\n\n${requirementList}`,
-        [
+      alert.warning('Requirements Not Met', `Publisher access is not available yet.\n\n${requirementList}`, [
           {
             text: 'Update Profile',
             onPress: () => router.push('/(onboarding)/edit-profile'),
           },
           { text: 'Cancel', style: 'cancel' },
-        ],
-        { icon: 'alert-circle', iconColor: '#F59E0B' }
-      );
+        ]);
       return;
     }
 
@@ -487,15 +470,10 @@ export default function ProfileScreen() {
       // Reload dashboard to get updated publisher status
       await refetchProfileScreen();
 
-      alert('Congratulations!', 'You are now a Verified Publisher!', [{ text: 'OK' }], { icon: 'shield-checkmark', iconColor: '#10B981' });
+      alert.success('Congratulations!', 'You are now a Verified Publisher!');
       setActiveTab('posts');
     } catch (error: any) {
-      alert(
-        'Application Failed',
-        getUserFacingError(error, 'Could not apply for publisher. Please try again.'),
-        [{ text: 'OK' }],
-        { icon: 'alert-circle', iconColor: '#EF4444' }
-      );
+      alert.error('Application Failed', getUserFacingError(error, 'Could not apply for publisher. Please try again.'));
     } finally {
       setIsApplyingPublisher(false);
     }
@@ -531,10 +509,10 @@ export default function ProfileScreen() {
       },
       {
         onSuccess: () => {
-          alert('Submitted!', 'Your news article has been submitted for review.', [{ text: 'OK' }], { icon: 'checkmark-circle', iconColor: '#10B981' });
+          alert.success('Submitted!', 'Your news article has been submitted for review.');
         },
         onError: (err: any) => {
-          alert('Error', getUserFacingError(err, 'Failed to publish article.'), [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+          alert.error('Error', getUserFacingError(err, 'Failed to publish article.'));
         },
       }
     );
@@ -585,7 +563,7 @@ export default function ProfileScreen() {
           onPress={() => router.push('/(tabs)/more')}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+          <Icon name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
 
         <Text style={[styles.headerTitle, { color: colors.text }]}>My Profile</Text>
@@ -596,7 +574,7 @@ export default function ProfileScreen() {
           activeOpacity={0.7}
         >
           <View>
-            <Ionicons name="notifications-outline" size={22} color={colors.text} />
+            <Icon name="notifications-outline" size={22} color={colors.text} />
             {unreadNotifications > 0 && (
               <View style={styles.headerBadge}>
                 <Text style={styles.headerBadgeText}>
@@ -656,7 +634,7 @@ export default function ProfileScreen() {
                   onPress={handleAvatarPress}
                   disabled={isUploadingAvatar}
                 >
-                  <Ionicons name="camera" size={14} color="#FFFFFF" />
+                  <Icon name="camera" size={14} color="#FFFFFF" />
                 </TouchableOpacity>
               </View>
 
@@ -667,7 +645,7 @@ export default function ProfileScreen() {
                     {displayName}
                   </Text>
                   {isPublisher && (
-                    <Ionicons
+                    <Icon
                       name="checkmark-circle"
                       size={18}
                       color="#1E88E5"
@@ -682,7 +660,7 @@ export default function ProfileScreen() {
                   </Text>
                   {isPublisher ? (
                     <View style={styles.verifiedBadgeBadge}>
-                      <Ionicons
+                      <Icon
                         name="shield-checkmark"
                         size={10}
                         color="#FFFFFF"
@@ -702,13 +680,13 @@ export default function ProfileScreen() {
                 {/* Email with Verified Badge / Prompt */}
                 {user?.email ? (
                   <View style={styles.emailRow}>
-                    <Ionicons name="mail-outline" size={13} color={colors.textSecondary} style={{ marginRight: 4 }} />
+                    <Icon name="mail-outline" size={13} color={colors.textSecondary} style={{ marginRight: 4 }} />
                     <Text style={[styles.emailText, { color: colors.textSecondary }]} numberOfLines={1}>
                       {user.email}
                     </Text>
                     {verifiedEmail ? (
                       <View style={styles.emailVerifiedBadge}>
-                        <Ionicons name="checkmark-circle" size={12} color="#10B981" style={{ marginRight: 3 }} />
+                        <Icon name="checkmark-circle" size={12} color="#10B981" style={{ marginRight: 3 }} />
                         <Text style={styles.emailVerifiedBadgeText}>Verified</Text>
                       </View>
                     ) : (
@@ -717,7 +695,7 @@ export default function ProfileScreen() {
                         onPress={() => router.push('/(onboarding)/edit-profile')}
                         activeOpacity={0.8}
                       >
-                        <Ionicons name="alert-circle" size={12} color="#F59E0B" style={{ marginRight: 3 }} />
+                        <Icon name="alert-circle" size={12} color="#F59E0B" style={{ marginRight: 3 }} />
                         <Text style={styles.verifyEmailPromptText}>Verify email</Text>
                       </TouchableOpacity>
                     )}
@@ -727,13 +705,13 @@ export default function ProfileScreen() {
                 {/* Location & Join Date */}
                 <View style={styles.metaRow}>
                   <View style={styles.metaItem}>
-                    <Ionicons name="location-outline" size={14} color={colors.textSecondary} />
+                    <Icon name="location-outline" size={14} color={colors.textSecondary} />
                     <Text style={[styles.metaText, { color: colors.textSecondary }]}>
                       {userLocation}
                     </Text>
                   </View>
                   <View style={[styles.metaItem, { marginLeft: 12 }]}>
-                    <Ionicons name="calendar-outline" size={14} color={colors.textSecondary} />
+                    <Icon name="calendar-outline" size={14} color={colors.textSecondary} />
                     <Text style={[styles.metaText, { color: colors.textSecondary }]}>
                       Joined {joinedDate}
                     </Text>
@@ -786,7 +764,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.7}
                 onPress={() => router.push('/(onboarding)/edit-profile')}
               >
-                <Ionicons name="pencil" size={14} color={colors.primary} style={{ marginRight: 6 }} />
+                <Icon name="pencil" size={14} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={[styles.actionBtnText, { color: colors.primary }]}>Edit Profile</Text>
               </TouchableOpacity>
 
@@ -803,7 +781,7 @@ export default function ProfileScreen() {
               >
                 {isPublisher ? (
                   <>
-                    <Ionicons
+                    <Icon
                       name="settings-outline"
                       size={14}
                       color={colors.textSecondary}
@@ -813,7 +791,7 @@ export default function ProfileScreen() {
                   </>
                 ) : (
                   <>
-                    <Ionicons
+                    <Icon
                       name="shield-checkmark-outline"
                       size={14}
                       color={colors.primary}
@@ -840,7 +818,7 @@ export default function ProfileScreen() {
               ]}
             >
               <View style={styles.verifyBannerIconContainer}>
-                <Ionicons
+                <Icon
                   name={
                     canApplyForPublisher
                       ? 'shield-checkmark-outline'
@@ -896,7 +874,7 @@ export default function ProfileScreen() {
         <View style={styles.statsGrid}>
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <View style={[styles.statIconContainer, { backgroundColor: 'rgba(70, 72, 212, 0.1)' }]}>
-              <Ionicons name="document-text-outline" size={20} color="#4648D4" />
+              <Icon name="document-text-outline" size={20} color="#4648D4" />
             </View>
             <View style={styles.statContent}>
               <Text style={[styles.statValue, { color: colors.text }]}>{stats.posts}</Text>
@@ -906,7 +884,7 @@ export default function ProfileScreen() {
 
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <View style={[styles.statIconContainer, { backgroundColor: 'rgba(239, 68, 68, 0.1)' }]}>
-              <Ionicons name="heart-outline" size={20} color="#EF4444" />
+              <Icon name="heart-outline" size={20} color="#EF4444" />
             </View>
             <View style={styles.statContent}>
               <Text style={[styles.statValue, { color: colors.text }]}>{stats.likes}</Text>
@@ -916,7 +894,7 @@ export default function ProfileScreen() {
 
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <View style={[styles.statIconContainer, { backgroundColor: 'rgba(16, 185, 129, 0.1)' }]}>
-              <Ionicons name="chatbubble-ellipses-outline" size={20} color="#10B981" />
+              <Icon name="chatbubble-ellipses-outline" size={20} color="#10B981" />
             </View>
             <View style={styles.statContent}>
               <Text style={[styles.statValue, { color: colors.text }]}>{stats.comments}</Text>
@@ -926,7 +904,7 @@ export default function ProfileScreen() {
 
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <View style={[styles.statIconContainer, { backgroundColor: 'rgba(139, 92, 246, 0.1)' }]}>
-              <Ionicons name="trophy-outline" size={20} color="#8B5CF6" />
+              <Icon name="trophy-outline" size={20} color="#8B5CF6" />
             </View>
             <View style={styles.statContent}>
               <Text style={[styles.statValue, { color: colors.text }]}>{stats.level}</Text>
@@ -936,7 +914,7 @@ export default function ProfileScreen() {
 
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <View style={[styles.statIconContainer, { backgroundColor: 'rgba(245, 158, 11, 0.1)' }]}>
-              <FontAwesome5 name="coins" size={18} color="#F59E0B" />
+              <Icon name="coins" size={18} color="#F59E0B" />
             </View>
             <View style={styles.statContent}>
               <Text style={[styles.statValue, { color: colors.text }]}>{stats.coins}</Text>
@@ -946,7 +924,7 @@ export default function ProfileScreen() {
 
           <View style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <View style={[styles.statIconContainer, { backgroundColor: 'rgba(245, 158, 11, 0.1)' }]}>
-              <Ionicons name="star-outline" size={20} color="#F59E0B" />
+              <Icon name="star-outline" size={20} color="#F59E0B" />
             </View>
             <View style={styles.statContent}>
               <Text style={[styles.statValue, { color: colors.text }]}>{stats.points}</Text>
@@ -961,7 +939,7 @@ export default function ProfileScreen() {
             style={[styles.tabButton, activeTab === 'posts' && styles.tabButtonActive]}
             onPress={() => setActiveTab('posts')}
           >
-            <Ionicons
+            <Icon
               name="document-text"
               size={16}
               color={activeTab === 'posts' ? colors.primary : colors.textSecondary}
@@ -975,7 +953,7 @@ export default function ProfileScreen() {
             style={[styles.tabButton, activeTab === 'news' && styles.tabButtonActive]}
             onPress={() => setActiveTab('news')}
           >
-            <Ionicons
+            <Icon
               name="newspaper"
               size={16}
               color={activeTab === 'news' ? colors.primary : colors.textSecondary}
@@ -990,7 +968,7 @@ export default function ProfileScreen() {
               style={[styles.tabButton, activeTab === 'publisher' && styles.tabButtonActive]}
               onPress={() => setActiveTab('publisher')}
             >
-              <Ionicons
+              <Icon
                 name="shield-checkmark"
                 size={16}
                 color={activeTab === 'publisher' ? colors.primary : colors.textSecondary}
@@ -1017,7 +995,7 @@ export default function ProfileScreen() {
               </View>
             ) : posts.length === 0 ? (
               <View style={styles.emptyTabContent}>
-                <Ionicons
+                <Icon
                   name="document-text-outline"
                   size={48}
                   color={colors.textTertiary}
@@ -1051,18 +1029,18 @@ export default function ProfileScreen() {
                       }}
                       activeOpacity={0.8}
                     >
-                      <Ionicons name="trash-outline" size={14} color="#FFFFFF" />
+                      <Icon name="trash-outline" size={14} color="#FFFFFF" />
                     </TouchableOpacity>
                     <View style={[styles.postBadge, { backgroundColor: 'rgba(76, 175, 80, 0.9)' }]}>
                       <Text style={styles.postBadgeText}>Published</Text>
                     </View>
                     <View style={styles.postOverlay}>
                       <View style={styles.overlayStat}>
-                        <Ionicons name="heart" size={12} color="#FFFFFF" />
+                        <Icon name="heart" size={12} color="#FFFFFF" />
                         <Text style={styles.overlayStatText}>{post.like_count ?? 0}</Text>
                       </View>
                       <View style={[styles.overlayStat, { marginLeft: 8 }]}>
-                        <Ionicons name="chatbubble" size={10} color="#FFFFFF" />
+                        <Icon name="chatbubble" size={10} color="#FFFFFF" />
                         <Text style={styles.overlayStatText}>{post.comment_count ?? 0}</Text>
                       </View>
                     </View>
@@ -1084,7 +1062,7 @@ export default function ProfileScreen() {
                   { backgroundColor: colors.surface, borderColor: colors.border },
                 ]}
               >
-                <Ionicons
+                <Icon
                   name="shield-outline"
                   size={32}
                   color={colors.textSecondary}
@@ -1106,7 +1084,7 @@ export default function ProfileScreen() {
               </View>
             ) : (
               <View style={styles.emptyTabContent}>
-                <Ionicons
+                <Icon
                   name="newspaper-outline"
                   size={48}
                   color={colors.textTertiary}
@@ -1133,7 +1111,7 @@ export default function ProfileScreen() {
             <Text style={[styles.tabContentTitle, { color: colors.text }]}>Saved Items</Text>
             {allBookmarks.length === 0 ? (
               <View style={styles.emptyTabContent}>
-                <Ionicons
+                <Icon
                   name="bookmark-outline"
                   size={48}
                   color={colors.textTertiary}
@@ -1195,7 +1173,7 @@ export default function ProfileScreen() {
                             : 'rgba(255, 159, 10, 0.9)'
                         }
                       ]}>
-                        <Ionicons
+                        <Icon
                           name={isNews ? 'newspaper' : 'chatbubble'}
                           size={10}
                           color="#FFFFFF"
@@ -1208,11 +1186,11 @@ export default function ProfileScreen() {
 
                       <View style={styles.postOverlay}>
                         <View style={styles.overlayStat}>
-                          <Ionicons name="heart" size={12} color="#FFFFFF" />
+                          <Icon name="heart" size={12} color="#FFFFFF" />
                           <Text style={styles.overlayStatText}>{likesCount}</Text>
                         </View>
                         <View style={[styles.overlayStat, { marginLeft: 8 }]}>
-                          <Ionicons name="chatbubble" size={10} color="#FFFFFF" />
+                          <Icon name="chatbubble" size={10} color="#FFFFFF" />
                           <Text style={styles.overlayStatText}>{commentsCount}</Text>
                         </View>
                       </View>
@@ -1238,7 +1216,7 @@ export default function ProfileScreen() {
                   { backgroundColor: colors.surface, borderColor: colors.border, alignItems: 'center', padding: 24 },
                 ]}
               >
-                <Ionicons name="shield-checkmark" size={64} color="#10B981" style={{ marginBottom: 16 }} />
+                <Icon name="shield-checkmark" size={64} color="#10B981" style={{ marginBottom: 16 }} />
                 <Text style={[styles.publisherTitle, { color: colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center', marginBottom: 8 }]}>
                   Verified Publisher
                 </Text>
@@ -1250,7 +1228,7 @@ export default function ProfileScreen() {
                   onPress={() => router.push('/(publisher)/dashboard')}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="speedometer-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                  <Icon name="speedometer-outline" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
                   <Text style={styles.applyButtonText}>Go to Publisher Dashboard</Text>
                 </TouchableOpacity>
               </View>
@@ -1263,7 +1241,7 @@ export default function ProfileScreen() {
                 ]}
               >
                 <View style={styles.checkmarkContainer}>
-                  <Ionicons name="checkmark-circle" size={56} color="#10B981" />
+                  <Icon name="checkmark-circle" size={56} color="#10B981" />
                 </View>
                 <Text style={[styles.publisherTitle, { color: colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: 12, marginBottom: 8 }]}>
                   All Requirements Completed!
@@ -1282,7 +1260,7 @@ export default function ProfileScreen() {
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
                     <>
-                      <Ionicons
+                      <Icon
                         name="shield-checkmark"
                         size={18}
                         color="#FFFFFF"
@@ -1305,7 +1283,7 @@ export default function ProfileScreen() {
                     },
                   ]}
                 >
-                  <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
+                  <Icon name="information-circle-outline" size={20} color={colors.primary} />
                   <Text style={[styles.infoText, { color: colors.textSecondary }]}>
                     Publishers can write and publish news articles, earn badges, and gain followers in
                     their local community.
@@ -1324,7 +1302,7 @@ export default function ProfileScreen() {
                 ]}
               >
                 <View style={styles.checkmarkContainer}>
-                  <Ionicons name="shield-checkmark-outline" size={56} color={colors.primary} />
+                  <Icon name="shield-checkmark-outline" size={56} color={colors.primary} />
                 </View>
                 <Text style={[styles.publisherTitle, { color: colors.text, fontSize: 18, fontWeight: '700', textAlign: 'center', marginTop: 12, marginBottom: 8 }]}>
                   Publisher Access
@@ -1344,7 +1322,7 @@ export default function ProfileScreen() {
                 ]}
               >
                 <View style={styles.publisherHeader}>
-                  <Ionicons
+                  <Icon
                     name="shield-checkmark-outline"
                     size={32}
                     color={colors.textSecondary}
@@ -1365,7 +1343,7 @@ export default function ProfileScreen() {
                   </Text>
                   {missingRequirements.map((req) => (
                     <View key={req} style={styles.requirementItem}>
-                      <Ionicons name="close-circle" size={18} color="#EF4444" />
+                      <Icon name="close-circle" size={18} color="#EF4444" />
                       <Text style={[styles.requirementText, { color: colors.textSecondary }]}>
                         {req === 'email_verified'
                           ? 'Email Verified'
@@ -1391,7 +1369,7 @@ export default function ProfileScreen() {
                     onPress={() => router.push('/(onboarding)/edit-profile')}
                     activeOpacity={0.8}
                   >
-                    <Ionicons
+                    <Icon
                       name={isOnlyEmailMissing ? 'mail-outline' : 'pencil'}
                       size={16}
                       color="#FFFFFF"
@@ -1417,7 +1395,7 @@ export default function ProfileScreen() {
                     },
                   ]}
                 >
-                  <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
+                  <Icon name="information-circle-outline" size={20} color={colors.primary} />
                   <Text style={[styles.infoText, { color: colors.textSecondary }]}>
                     Publishers can write and publish news articles, earn badges, and gain followers in
                     their local community.
@@ -1457,7 +1435,7 @@ export default function ProfileScreen() {
               }}
             >
               <View style={[styles.fabMenuIcon, { backgroundColor: colors.primary + '18' }]}>
-                <Ionicons name="create-outline" size={18} color={colors.primary} />
+                <Icon name="create-outline" size={18} color={colors.primary} />
               </View>
               <View style={styles.fabMenuTextWrap}>
                 <Text style={[styles.fabMenuText, { color: colors.text }]}>Create Post</Text>
@@ -1477,20 +1455,15 @@ export default function ProfileScreen() {
                 if (isPublisher) {
                   setShowCreateArticleModal(true);
                 } else {
-                  alert(
-                    'Access Denied',
-                    'Creating news is only available for verified publishers.',
-                    [
+                  alert.warning('Access Denied', 'Creating news is only available for verified publishers.', [
                       { text: 'View Status', onPress: () => setActiveTab('publisher') },
                       { text: 'Cancel', style: 'cancel' },
-                    ],
-                    { icon: 'lock-closed-outline', iconColor: '#F59E0B' }
-                  );
+                    ]);
                 }
               }}
             >
               <View style={[styles.fabMenuIcon, { backgroundColor: 'rgba(245, 158, 11, 0.14)' }]}>
-                <Ionicons
+                <Icon
                   name={isPublisher ? 'newspaper-outline' : 'lock-closed-outline'}
                   size={18}
                   color="#F59E0B"
@@ -1513,7 +1486,7 @@ export default function ProfileScreen() {
           accessibilityRole="button"
           accessibilityLabel="Create"
         >
-          <Ionicons name={showFabMenu ? 'close' : 'add'} size={28} color="#FFFFFF" />
+          <Icon name={showFabMenu ? 'close' : 'add'} size={28} color="#FFFFFF" />
         </TouchableOpacity>
       </View>
 
@@ -1553,7 +1526,7 @@ export default function ProfileScreen() {
                 onPress={() => setSelectedPost(null)}
                 style={styles.modalCloseBtn}
               >
-                <Ionicons name="close" size={24} color={colors.text} />
+                <Icon name="close" size={24} color={colors.text} />
               </TouchableOpacity>
               <Text style={[styles.modalTitle, { color: colors.text }]}>Post Details</Text>
               <TouchableOpacity
@@ -1561,7 +1534,7 @@ export default function ProfileScreen() {
                 style={styles.modalCloseBtn}
                 activeOpacity={0.7}
               >
-                <Ionicons name="trash-outline" size={22} color="#EF4444" />
+                <Icon name="trash-outline" size={22} color="#EF4444" />
               </TouchableOpacity>
             </View>
 
@@ -1622,7 +1595,7 @@ export default function ProfileScreen() {
                     onPress={() => handleLikePost(selectedPost.post_uid)}
                     activeOpacity={0.8}
                   >
-                    <Ionicons
+                    <Icon
                       name={selectedPost.is_liked ? "heart" : "heart-outline"}
                       size={20}
                       color={selectedPost.is_liked ? "#EF4444" : colors.textSecondary}
@@ -1633,7 +1606,7 @@ export default function ProfileScreen() {
                   </TouchableOpacity>
 
                   <View style={[styles.postDetailStatItem, { marginLeft: 24 }]}>
-                    <Ionicons name="chatbubble-outline" size={18} color={colors.textSecondary} />
+                    <Icon name="chatbubble-outline" size={18} color={colors.textSecondary} />
                     <Text style={[styles.postDetailStatValue, { color: colors.textSecondary }]}>
                       {selectedPost.comment_count ?? 0} Comments
                     </Text>
@@ -1644,7 +1617,7 @@ export default function ProfileScreen() {
                     onPress={() => handleSharePost(selectedPost.post_uid)}
                     activeOpacity={0.8}
                   >
-                    <Ionicons name="share-social-outline" size={18} color={colors.textSecondary} />
+                    <Icon name="share-social-outline" size={18} color={colors.textSecondary} />
                     <Text style={[styles.postDetailStatValue, { color: colors.textSecondary }]}>
                       {selectedPost.share_count ?? 0} Shares
                     </Text>
@@ -1706,7 +1679,7 @@ export default function ProfileScreen() {
                     onPress={handleAddComment}
                     disabled={!newCommentText.trim()}
                   >
-                    <Ionicons name="send" size={16} color="#FFFFFF" />
+                    <Icon name="send" size={16} color="#FFFFFF" />
                   </TouchableOpacity>
                 </View>
               </KeyboardAvoidingView>

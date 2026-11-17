@@ -15,12 +15,11 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore } from '@/store/authStore';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useGoogleFirebaseAuth } from '@/hooks/useGoogleFirebaseAuth';
 import { getUserFacingError } from '@/services/api';
 import { useAppAlert } from '@/components/AppAlert';
@@ -31,9 +30,7 @@ const COUNTRY_CODES = [
 
 export default function LoginScreen() {
   const router = useRouter();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const heroCardHeight = Math.min(Math.max(width * 0.46, 160), 220);
   const { alert, AlertComponent } = useAppAlert();
@@ -51,7 +48,7 @@ export default function LoginScreen() {
     },
     onError: (error: any) => {
       if (error.code === 'SIGN_IN_CANCELLED' || error.message?.includes('cancelled')) return; // silent cancel
-      alert('Google Sign-In', getUserFacingError(error, 'Please try again.'), [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+      alert.error('Google Sign-In', getUserFacingError(error, 'Please try again.'));
     },
   });
 
@@ -179,7 +176,7 @@ export default function LoginScreen() {
     const rawDigits = phoneNumber.replace(/\D/g, '');
 
     if (rawDigits.length < 10) {
-      alert('Invalid Number', 'Please enter a valid 10-digit phone number.', [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#F59E0B' });
+      alert.warning('Invalid Number', 'Please enter a valid 10-digit phone number.');
       return;
     }
 
@@ -192,17 +189,12 @@ export default function LoginScreen() {
         params: { phone: fullPhone },
       });
     } catch (error: any) {
-      alert('Error', getUserFacingError(error, 'Failed to send OTP. Please try again.'), [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+      alert.error('Error', getUserFacingError(error, 'Failed to send OTP. Please try again.'));
     }
   };
 
   const handleLinkPress = (type: 'terms' | 'privacy') => {
-    alert(
-      type === 'terms' ? 'Terms of Service' : 'Privacy Policy',
-      `Redirecting to City News Telugu's ${type === 'terms' ? 'Terms of Service' : 'Privacy Policy'}...`,
-      [{ text: 'OK' }],
-      { icon: 'information-circle-outline' }
-    );
+    alert.info(type === 'terms' ? 'Terms of Service' : 'Privacy Policy', `Redirecting to City News Telugu's ${type === 'terms' ? 'Terms of Service' : 'Privacy Policy'}...`);
   };
 
   // ─── Render ────────────────────────────────────────────────────────────────
@@ -315,7 +307,7 @@ export default function LoginScreen() {
                   <Text style={[styles.countryPickerText, { color: colors.text }]}>
                     {selectedCountry.flag} {selectedCountry.code}
                   </Text>
-                  <Feather name="chevron-down" size={16} color={colors.text} />
+                  <Icon name="chevron-down" size={16} color={colors.text} />
                 </TouchableOpacity>
 
                 <View style={[styles.phoneInputContainer, { backgroundColor: isDark ? colors.surface : '#EFF4FF' }]}>
@@ -357,7 +349,7 @@ export default function LoginScreen() {
                         {country.flag} {country.country} ({country.code})
                       </Text>
                       {selectedCountry.code === country.code && (
-                        <Feather name="check" size={16} color={colors.primary} />
+                        <Icon name="check" size={16} color={colors.primary} />
                       )}
                     </TouchableOpacity>
                   ))}
@@ -383,7 +375,7 @@ export default function LoginScreen() {
                     {isLoading ? 'Sending...' : 'Send Code'}
                   </Text>
                   {!isLoading && (
-                    <Feather name="arrow-right" size={16} color="#FFF" style={styles.buttonIcon} />
+                    <Icon name="arrow-right" size={16} color="#FFF" style={styles.buttonIcon} />
                   )}
                 </Pressable>
               </Animated.View>
@@ -411,7 +403,7 @@ export default function LoginScreen() {
                   <ActivityIndicator color={colors.text} size="small" />
                 ) : (
                   <>
-                    <Ionicons name="logo-google" size={18} color={colors.text} />
+                    <Icon name="logo-google" size={18} color={colors.text} />
                     <Text style={[styles.googleButtonText, { color: colors.text }]}>
                       Sign in with Google
                     </Text>

@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Image } from 'expo-image';
-import { Colors } from '@/constants/Colors';
-import { MaterialIcons } from '@expo/vector-icons';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { Icon } from '@/components/ui/icons';
+import { useTheme } from '@/hooks/useTheme';
 import { useAppTextScale } from '@/hooks/useAppTextScale';
 import {
   resolveArticleImageUrl,
@@ -29,8 +28,7 @@ interface LocalNewsCardProps {
 }
 
 function LocalNewsCardComponent({ item, onPress }: LocalNewsCardProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
   const scale = useAppTextScale();
   const scaledFontSize = (size: number) => ({ fontSize: size * scale });
 
@@ -70,7 +68,7 @@ function LocalNewsCardComponent({ item, onPress }: LocalNewsCardProps) {
       >
         <View style={styles.horizontalContent}>
           <View style={[styles.distanceBadgeLight, { backgroundColor: colors.primaryLight }]}>
-            <MaterialIcons name="near-me" size={10} color={colors.primary} />
+            <Icon name="near-me" size={10} color={colors.primary} />
             <Text style={[styles.distanceTextLight, { color: colors.primary }, scaledFontSize(10)]}>{item.distance}</Text>
           </View>
           <Text style={[styles.title, { color: colors.text }, scaledFontSize(16)]} numberOfLines={2}>
@@ -79,7 +77,7 @@ function LocalNewsCardComponent({ item, onPress }: LocalNewsCardProps) {
           <View style={styles.infoRow}>
             <Text style={[styles.infoText, { color: colors.textSecondary }, scaledFontSize(12)]}>{item.timeAgo}</Text>
             <View style={styles.dot} />
-            <MaterialIcons name="visibility" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
+            <Icon name="visibility" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
             <Text style={[styles.infoText, { color: colors.textSecondary }, scaledFontSize(12)]}>{item.views}</Text>
           </View>
         </View>
@@ -111,7 +109,7 @@ function LocalNewsCardComponent({ item, onPress }: LocalNewsCardProps) {
           onError={handleImageError}
         />
         <View style={[styles.distanceBadgeSolid, { backgroundColor: colors.primary }]}>
-          <MaterialIcons name="near-me" size={10} color="#FFF" />
+          <Icon name="near-me" size={10} color="#FFF" />
           <Text style={[styles.distanceTextSolid, scaledFontSize(10)]}>{item.distance}</Text>
         </View>
       </View>
@@ -120,10 +118,10 @@ function LocalNewsCardComponent({ item, onPress }: LocalNewsCardProps) {
           {item.title}
         </Text>
         <View style={styles.infoRow}>
-          <MaterialIcons name="schedule" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
+          <Icon name="schedule" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
           <Text style={[styles.infoText, { color: colors.textSecondary }, scaledFontSize(12)]}>{item.timeAgo}</Text>
           <View style={styles.dot} />
-          <MaterialIcons name="visibility" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
+          <Icon name="visibility" size={12} color={colors.textSecondary} style={{ marginRight: 4 }} />
           <Text style={[styles.infoText, { color: colors.textSecondary }, scaledFontSize(12)]}>{item.views}</Text>
         </View>
       </View>

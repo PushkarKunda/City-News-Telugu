@@ -1,28 +1,40 @@
-import React, { useEffect, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, View, Text, StyleSheet, ScrollView, TouchableOpacity, Platform, ActivityIndicator } from 'react-native';
+import { useArticleFullText } from '@/hooks/useArticleFullText';
+import { useLocalSearchParams, useRouter, useSegments } from 'expo-router';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MaterialIcons, Feather, Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
+import { Icon } from '@/components/ui/icons';
 import { Spacing, BorderRadius } from '@/constants/Spacing';
-import { useNewsArticle, useNewsEngagement, useRecordView, useRecordShare } from '@/hooks/useNews';
+import { useNewsArticle, useNewsEngagement, useRecordView, useRecordShare, newsKeys } from '@/hooks/useNews';
+import type { NewsArticle } from '@/services/api/news';
 import { usePostByUid, useSharePost } from '@/hooks/usePosts';
 import { useCheckBookmark, useAddBookmark, useRemoveBookmark } from '@/hooks/useEngagement';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { contentApi, Advertisement } from '@/services/api/content';
 import { formatDate, formatTimeAgo, getArticleTimestamp } from '@/utils/formatters';
 import { StatusBar } from 'expo-status-bar';
 import { BlurView } from 'expo-blur';
 import { ArticleDetailSkeleton } from '@/components/ui/SkeletonScreens';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useCommentCountStore } from '@/store/commentCountStore';
 import { CommentsModal } from '@/components/CommentsModal';
 import { PostCommentsModal } from '@/components/PostCommentsModal';
+import { FontSizeModal } from '@/components/FontSizeModal';
+import { ReportContentModal } from '@/components/ReportContentModal';
+import { ShareSheet } from '@/components/ShareSheet';
+import BrandWatermark from '@/components/BrandWatermark';
 import { useNewsDetailScreen } from '@/hooks/useScreens';
+import { useArticleSpeech } from '@/hooks/useArticleSpeech';
+import { useReaderFontStore } from '@/store/readerFontStore';
+import {
+  articleFromNews,
+  useReadingLibraryStore,
+} from '@/store/readingLibraryStore';
+import { isValidWebUrl } from '@/utils/validators';
 import * as WebBrowser from 'expo-web-browser';
-import { Share } from 'react-native';
+import { buildShareUrl, type SharePlatform } from '@/utils/share';
 import {
   resolveArticleImageUrl,
   resolveAdImageUrl,
@@ -30,6 +42,7 @@ import {
   CURATED_FALLBACK_IMAGES,
   isInvalidOrMockImageUrl,
   BREAKING_NEWS_FALLBACK_ASSET,
+  optimizeImageUrl,
 } from '@/utils/imageResolver';
 
 // Ad Card Component for injecting inside the article
@@ -61,25 +74,53 @@ const AdCard = ({ ad, colors }: { ad: Advertisement; colors: any }) => {
 };
 
 export default function NewsDetailScreen() {
-  const { id, type } = useLocalSearchParams();
-  const contentType = (type as 'news' | 'post') || 'news';
+  const { id, type } = useLocalSearchParams<{ id: string; type?: string }>();
+  const segments = useSegments();
+  const isPostRoute = (segments as string[]).includes('posts');
+  const contentType: 'news' | 'post' = (type as string) === 'post' || isPostRoute ? 'post' : 'news';
   const router = useRouter();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark, scheme: colorScheme } = useTheme();
   const insets = useSafeAreaInsets();
 
+  // Reader preferences — applied to the article body below.
+  const headlineSize = useReaderFontStore((s) => s.headlineSize);
+  const bodySize = useReaderFontStore((s) => s.bodySize);
+  const headlineLineHeight = useReaderFontStore((s) => s.headlineLineHeight);
+  const bodyLineHeight = useReaderFontStore((s) => s.bodyLineHeight);
+
+  // Local reading library (history + offline saves).
+  const recordRead = useReadingLibraryStore((s) => s.recordRead);
+  const saveOffline = useReadingLibraryStore((s) => s.saveOffline);
+  const removeOffline = useReadingLibraryStore((s) => s.removeOffline);
+  const offlineItems = useReadingLibraryStore((s) => s.offline);
+
+  const { isSpeaking, toggle: toggleSpeech, lastError } = useArticleSpeech();
+  const [isFontModalOpen, setIsFontModalOpen] = useState(false);
+  const [isReportOpen, setIsReportOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
+  const recordedRef = useRef<string | null>(null);
+
+  const queryClient = useQueryClient();
   const isPostType = contentType === 'post';
 
   const detail = useNewsDetailScreen(!isPostType ? (id as string) : null);
-  // Disabled observers subscribe to the aggregate's hydrated caches without
-  // issuing the old initial article/engagement/bookmark requests.
-  const { data: newsArticleData } = useNewsArticle(!isPostType ? (id as string) : null, false);
+  const {
+    data: newsArticleData,
+    isLoading: isLoadingArticle,
+    refetch: refetchArticle,
+  } = useNewsArticle(!isPostType ? (id as string) : null, !isPostType);
   const { data: postData, isLoading: isLoadingPost } = usePostByUid(isPostType ? (id as string) : null);
 
-  const isLoading = isPostType ? isLoadingPost : detail.isLoading;
+  const isLoading = isPostType ? isLoadingPost : detail.isLoading && isLoadingArticle && !newsArticleData;
 
-  const article = useMemo(() => {
+  // A locally saved copy makes the reader usable without a connection. It also
+  // gives the screen something to render while the live article loads.
+  const offlineItem = useMemo(
+    () => (id ? offlineItems.find((item) => item.id === String(id)) ?? null : null),
+    [offlineItems, id]
+  );
+
+  const article = useMemo<NewsArticle | undefined>(() => {
     if (isPostType && postData) {
       const p = postData as any;
       return {
@@ -96,10 +137,37 @@ export default function NewsDetailScreen() {
         category_names: ['Community'],
         location: { district: p.location?.district || '' },
         source: p.user_display_name || p.user_name || 'Community Member',
+        source_url: undefined,
       };
     }
-    return detail.data?.article ? newsArticleData : undefined;
-  }, [isPostType, newsArticleData, postData, detail.data?.article]);
+    if (detail.data?.article) return detail.data.article;
+    if (newsArticleData) return newsArticleData;
+    if (id) {
+      const cached = queryClient.getQueryData<NewsArticle>(newsKeys.single(String(id)));
+      if (cached) return cached;
+    }
+    if (offlineItem) {
+      return {
+        news_uid: offlineItem.id,
+        title: offlineItem.title,
+        summary: offlineItem.summary,
+        image_url: offlineItem.imageUrl,
+        created_at: offlineItem.publishedAt ?? '',
+        views: 0,
+        likes: 0,
+        comments: 0,
+        shares: 0,
+        is_breaking: false,
+        category_names: offlineItem.category ? [offlineItem.category] : [],
+        location: { district: '' },
+        source: offlineItem.source || 'Saved offline',
+      } as NewsArticle;
+    }
+    return undefined;
+  }, [isPostType, postData, detail.data?.article, newsArticleData, id, queryClient, offlineItem]);
+
+  const isOfflineSnapshot =
+    !isPostType && !newsArticleData && Boolean(offlineItem) && Boolean(article);
   const { data: engagement } = useNewsEngagement(!isPostType ? (id as string) : null, false);
   const { data: bookmarkCheck } = useCheckBookmark(id as string, contentType, isPostType);
 
@@ -146,6 +214,96 @@ export default function NewsDetailScreen() {
     }
   }, [id, isPostType, recordView]);
 
+  const hasWebPage = isValidWebUrl(article?.source_url);
+
+  const { data: fullArticleParagraphs = [], isLoading: isLoadingFullText } = useArticleFullText(
+    !isPostType && hasWebPage ? article?.source_url : null
+  );
+
+  const articleContent = (article as any)?.content as string | undefined;
+  // Full article text, when the API supplies it. The current backend only
+  // returns `summary`; this keeps the reader ready for the richer field and
+  // avoids rendering the same text twice when content === summary.
+  const articleBody = useMemo(() => {
+    const raw =
+      (article as any)?.content ??
+      (article as any)?.full_text ??
+      (article as any)?.body ??
+      (article as any)?.description;
+    if (typeof raw !== 'string') return '';
+    // Strip simple HTML tags if present (e.g. <p>, <br/>, <div>) for clean reading
+    return raw
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/p>/gi, '\n\n')
+      .replace(/<[^>]*>/g, '')
+      .trim();
+  }, [article]);
+  const hasFullBody = Boolean(articleBody) && articleBody !== (article?.summary || '').trim();
+
+  const allParagraphs = useMemo(() => {
+    if (fullArticleParagraphs.length > 0) {
+      return fullArticleParagraphs;
+    }
+    if (articleBody && hasFullBody) {
+      return articleBody
+        .split(/\n\s*\n|\n/)
+        .map((paragraph) => paragraph.trim())
+        .filter((p) => p.length > 0);
+    }
+    return [];
+  }, [fullArticleParagraphs, articleBody, hasFullBody]);
+
+  const speechText = useMemo(() => {
+    const bodyContent =
+      allParagraphs.length > 0
+        ? allParagraphs.join('. ')
+        : articleBody || article?.summary || articleContent;
+    return [article?.title, bodyContent].filter(Boolean).join('. ');
+  }, [article?.title, allParagraphs, articleBody, article?.summary, articleContent]);
+
+  const isSavedOffline = useMemo(
+    () => Boolean(id) && offlineItems.some((item) => item.id === String(id)),
+    [offlineItems, id]
+  );
+
+  // Keep one local snapshot per opened article for the history screen.
+  useEffect(() => {
+    if (!id || !article) return;
+    const key = `${contentType}:${id}`;
+    if (recordedRef.current === key) return;
+    recordedRef.current = key;
+    recordRead(
+      articleFromNews(
+        { ...(article as any), news_uid: String(id), post_uid: String(id) },
+        isPostType ? 'post' : 'news'
+      )
+    );
+  }, [article, contentType, id, isPostType, recordRead]);
+
+  useEffect(() => {
+    if (lastError) {
+      Alert.alert('Listen to story', lastError);
+    }
+  }, [lastError]);
+
+  const handleToggleOffline = () => {
+    if (!id || !article) return;
+    if (isSavedOffline) {
+      removeOffline(String(id));
+    } else {
+      saveOffline(
+        articleFromNews(
+          { ...(article as any), news_uid: String(id), post_uid: String(id) },
+          isPostType ? 'post' : 'news'
+        )
+      );
+      // Warm the disk cache so the image is still available offline.
+      if (heroImageUri && !isInvalidOrMockImageUrl(heroImageUri)) {
+        void Image.prefetch(heroImageUri).catch(() => {});
+      }
+    }
+  };
+
   const handleToggleBookmark = () => {
     if (!id) return;
     if (bookmarkCheck?.is_bookmarked) {
@@ -155,31 +313,44 @@ export default function NewsDetailScreen() {
     }
   };
 
-  const handleShare = async () => {
+  const handleShared = (platform: SharePlatform) => {
     if (!id) return;
+    // The API historically accepts a free-form platform label. Keep the
+    // existing "general" value for the system share sheet so analytics
+    // dashboards remain compatible.
+    const analyticsPlatform = platform === 'native' ? 'general' : platform;
     if (isPostType) {
-      sharePostMutation({ postUid: id as string, platform: 'native' });
+      sharePostMutation({ postUid: id as string, platform: analyticsPlatform });
     } else {
-      recordShare({ uid: id as string, platform: 'general' });
+      recordShare({ uid: id as string, platform: analyticsPlatform });
     }
-    try {
-      await Share.share({
-        message: `${article?.title || article?.summary || ''}\n\nShared via City News Telugu`,
-        title: article?.title || 'City News Telugu Story',
-      });
-    } catch {}
+  };
+
+  const handleOpenShare = () => {
+    if (!article) return;
+    setIsShareOpen(true);
   };
 
   const handleOpenSource = () => {
-    if (article?.source) {
-      // Since the API doesn't return a source URL, we search Google for the source and title
-      const query = encodeURIComponent(`${article.source} ${article.title}`);
-      WebBrowser.openBrowserAsync(`https://www.google.com/search?q=${query}`);
+    if (hasWebPage && article?.source_url) {
+      router.push({
+        pathname: '/webview',
+        params: {
+          url: article.source_url.trim(),
+          title: article?.title || '',
+          source: article?.source || '',
+          articleId: String(id || ''),
+          articleType: contentType,
+        },
+      });
     }
   };
 
   // Hooks must run on loading/error renders too.
   const categoryName = article?.category_names?.[0] || 'News';
+  const articleShareCount = Number(
+    engagement?.total_shares ?? engagement?.shares ?? article?.shares ?? 0
+  );
   const resolvedHeroImage = useMemo(() => resolveArticleImageUrl({
     imageUrl: article?.image_url,
     categoryNames: article?.category_names,
@@ -188,10 +359,16 @@ export default function NewsDetailScreen() {
     isBreaking: article?.is_breaking,
     itemType: contentType,
   }), [article?.image_url, article?.category_names, categoryName, article?.title, article?.is_breaking, contentType]);
-  const [heroImageUri, setHeroImageUri] = useState<string>(resolvedHeroImage);
-  useEffect(() => { setHeroImageUri(resolvedHeroImage); }, [resolvedHeroImage]);
+  // Load a compressed CDN variant (~360 px wide WebP) for the hero so the
+  // article opens fast on mobile data; the full-size URL is the fallback.
+  const optimizedHeroImage = useMemo(
+    () => (isInvalidOrMockImageUrl(resolvedHeroImage) ? resolvedHeroImage : optimizeImageUrl(resolvedHeroImage)),
+    [resolvedHeroImage]
+  );
+  const [heroImageUri, setHeroImageUri] = useState<string>(optimizedHeroImage);
+  useEffect(() => { setHeroImageUri(optimizedHeroImage); }, [optimizedHeroImage]);
 
-  if (isLoading) {
+  if (isLoading && !article) {
     return (
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <StatusBar style={isDark ? 'light' : 'dark'} translucent backgroundColor="transparent" />
@@ -207,7 +384,16 @@ export default function NewsDetailScreen() {
         <Text style={{ color: colors.text, fontFamily: 'Poppins_500Medium', fontSize: 16 }}>
           {detail.isError || detail.data?.errors.article ? 'Could not load this story' : 'Article not found'}
         </Text>
-        {!isPostType && <TouchableOpacity onPress={() => detail.refetch()}><Text style={{ color: colors.primary }}>Retry</Text></TouchableOpacity>}
+        {!isPostType && (
+          <TouchableOpacity
+            onPress={() => {
+              detail.refetch();
+              refetchArticle();
+            }}
+          >
+            <Text style={{ color: colors.primary }}>Retry</Text>
+          </TouchableOpacity>
+        )}
         <TouchableOpacity
           onPress={() => {
             if (router.canGoBack()) {
@@ -225,6 +411,7 @@ export default function NewsDetailScreen() {
   }
 
   const adToInject = ads.length > 0 ? ads[0] : null;
+  const hasSourceUrl = Boolean(article?.source_url);
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface }]}>
@@ -243,25 +430,40 @@ export default function NewsDetailScreen() {
           }}
         >
           <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint="dark" style={styles.blur}>
-            <MaterialIcons name="arrow-back" size={24} color="#FFF" />
+            <Icon name="arrow-back" size={24} color="#FFF" />
           </BlurView>
         </TouchableOpacity>
 
         <View style={styles.rightActions}>
-          <TouchableOpacity style={styles.circularButton} onPress={handleShare}>
+          <TouchableOpacity
+            style={[styles.circularButton, { marginRight: Spacing.sm }]}
+            onPress={() => void toggleSpeech(speechText)}
+            disabled={!speechText}
+            accessibilityLabel={isSpeaking ? 'Stop listening' : 'Listen to this story'}
+            accessibilityRole="button"
+          >
             <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint="dark" style={styles.blur}>
-              <Feather name="share" size={20} color="#FFF" />
+              <Icon
+                name={isSpeaking ? 'stop' : 'volume-high'}
+                size={20}
+                color={isSpeaking ? '#FBBF24' : '#FFF'}
+              />
             </BlurView>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.circularButton, { marginLeft: Spacing.sm }]} onPress={handleToggleBookmark}>
+          <TouchableOpacity style={styles.circularButton} onPress={handleOpenShare} accessibilityLabel="Share story">
             <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint="dark" style={styles.blur}>
-              <MaterialIcons name={bookmarkCheck?.is_bookmarked ? "bookmark" : "bookmark-border"} size={24} color="#FFF" />
+              <Icon name="share" size={20} color="#FFF" />
             </BlurView>
           </TouchableOpacity>
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} bounces={true} scrollEventThrottle={16} contentContainerStyle={{ paddingBottom: 100 }}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        bounces={true}
+        scrollEventThrottle={16}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 100 }}
+      >
         {/* Immersive Hero Image */}
         <View style={styles.heroContainer}>
           <Image
@@ -275,6 +477,12 @@ export default function NewsDetailScreen() {
             transition={500}
             cachePolicy="disk"
             onError={() => {
+              // A CDN transform may be disabled for this project — retry the
+              // original full-size URL before giving up on the photo.
+              if (heroImageUri !== resolvedHeroImage && !isInvalidOrMockImageUrl(resolvedHeroImage)) {
+                setHeroImageUri(resolvedHeroImage);
+                return;
+              }
               const origImg = (article as any)?.original_image_url;
               if (
                 heroImageUri === resolvedHeroImage &&
@@ -295,6 +503,11 @@ export default function NewsDetailScreen() {
             colors={['transparent', colors.surface]}
             style={styles.heroGradient}
           />
+
+          {/* Brand watermark — 2 cm stamp, bottom-right corner of the photo */}
+          {!isInvalidOrMockImageUrl(heroImageUri) && (
+            <BrandWatermark corner="bottom-right" style={{ bottom: 16, right: 16 }} />
+          )}
         </View>
 
         <View style={[styles.content, { backgroundColor: colors.surface }]}>
@@ -303,6 +516,12 @@ export default function NewsDetailScreen() {
             <View style={[styles.categoryBadge, { backgroundColor: colors.primary + '18' }]}>
               <Text style={[styles.categoryBadgeText, { color: colors.primary }]}>{categoryName}</Text>
             </View>
+            {isOfflineSnapshot && (
+              <View style={[styles.offlineBadge, { backgroundColor: isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5' }]}>
+                <Icon name="cloud-done" size={11} color="#10B981" />
+                <Text style={styles.offlineBadgeText}>Offline copy</Text>
+              </View>
+            )}
           </View>
 
           {/* Premium Headline */}
@@ -311,7 +530,16 @@ export default function NewsDetailScreen() {
               <Text style={{ color: colors.textSecondary }}>Some sections are unavailable. Tap to retry.</Text>
             </TouchableOpacity>
           )}
-          <Text style={[styles.headline, { color: colors.text }]}>
+          <Text
+            style={[
+              styles.headline,
+              {
+                color: colors.text,
+                fontSize: headlineSize + 5,
+                lineHeight: headlineLineHeight + 6,
+              },
+            ]}
+          >
             {article.title}
           </Text>
 
@@ -326,8 +554,17 @@ export default function NewsDetailScreen() {
                   const ts = getArticleTimestamp(article);
                   const rel = formatTimeAgo(ts);
                   const dt = formatDate(ts);
-                  if (rel && dt) return `${rel} · ${dt}`;
-                  return rel || dt || '';
+                  const views = Number(
+                    (article as any)?.views_count ??
+                    (article as any)?.view_count ??
+                    engagement?.views ??
+                    engagement?.total_views ??
+                    article?.views ??
+                    0
+                  ) || 0;
+                  const viewsStr = `${views.toLocaleString()} ${views === 1 ? 'view' : 'views'}`;
+                  const timeStr = rel && dt ? `${rel} · ${dt}` : rel || dt || '';
+                  return timeStr ? `${timeStr} · ${viewsStr}` : viewsStr;
                 })()}
               </Text>
             </View>
@@ -335,9 +572,44 @@ export default function NewsDetailScreen() {
 
           {/* Article Body */}
           <View style={styles.articleBody}>
-            <Text style={[styles.leadIn, { color: colors.text }]}>
+            <Text
+              style={[
+                styles.leadIn,
+                {
+                  color: colors.text,
+                  fontSize: bodySize + 3,
+                  lineHeight: bodyLineHeight + 6,
+                },
+              ]}
+            >
               {article.summary}
             </Text>
+
+            {/* Full News Story Paragraphs */}
+            {allParagraphs.map((paragraph, index) => (
+              <Text
+                key={`body-${index}`}
+                style={[
+                  styles.bodyParagraph,
+                  {
+                    color: colors.text,
+                    fontSize: bodySize,
+                    lineHeight: bodyLineHeight,
+                  },
+                ]}
+              >
+                {paragraph}
+              </Text>
+            ))}
+
+            {isLoadingFullText && allParagraphs.length === 0 && (
+              <View style={styles.loadingMoreWrapper}>
+                <ActivityIndicator size="small" color={colors.primary} />
+                <Text style={[styles.loadingMoreText, { color: colors.textSecondary }]}>
+                  పూర్తి వార్త లోడ్ అవుతోంది...
+                </Text>
+              </View>
+            )}
 
             {/* Injected Full-Screen Ad Placeholder */}
             {adToInject && (
@@ -345,46 +617,52 @@ export default function NewsDetailScreen() {
                 <AdCard ad={adToInject} colors={colors} />
               </View>
             )}
-
-            {/* Note: The current API only returns summary. If backend adds content, map it here. No dummy data. */}
           </View>
 
-          {/* Source URL Footer */}
-          <TouchableOpacity style={[styles.sourceFooter, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={handleOpenSource}>
-            <Ionicons name="globe-outline" size={18} color={colors.primary} style={{ marginRight: 8 }} />
-            <Text style={[styles.sourceFooterText, { color: colors.primary }]}>
-              Read full story at {article.source || 'Source'}
+          {/* Source Publisher Attribution */}
+          {Boolean(article.source || (hasWebPage && article.source_url)) && (
+            hasWebPage ? (
+              <TouchableOpacity
+                style={[styles.sourceFooter, { backgroundColor: colors.card, borderColor: colors.border }]}
+                onPress={handleOpenSource}
+                activeOpacity={0.75}
+                accessibilityRole="link"
+                accessibilityLabel="Open original article webpage"
+              >
+                <Icon name="newspaper-outline" size={18} color={colors.primary} style={{ marginRight: 8 }} />
+                <Text style={[styles.sourceFooterText, { color: colors.primary }]}>
+                  మూలం: {article.source || 'Original Publisher'}
+                </Text>
+                <Icon name="open-outline" size={16} color={colors.primary} style={{ marginLeft: 'auto' }} />
+              </TouchableOpacity>
+            ) : (
+              <View
+                style={[styles.sourceFooter, { backgroundColor: colors.card, borderColor: colors.border }]}
+              >
+                <Icon name="newspaper-outline" size={18} color={colors.textSecondary} style={{ marginRight: 8 }} />
+                <Text style={[styles.sourceFooterText, { color: colors.textSecondary }]}>
+                  మూలం: {article.source || 'Editorial Team'}
+                </Text>
+              </View>
+            )
+          )}
+
+          <TouchableOpacity
+            style={styles.reportLink}
+            onPress={() => setIsReportOpen(true)}
+            activeOpacity={0.7}
+            accessibilityLabel="Report this story"
+          >
+            <Icon name="flag-outline" size={14} color={colors.textTertiary} />
+            <Text style={[styles.reportLinkText, { color: colors.textTertiary }]}>
+              Report a mistake or inappropriate content
             </Text>
-            <Ionicons name="open-outline" size={16} color={colors.primary} style={{ marginLeft: 'auto' }} />
           </TouchableOpacity>
         </View>
       </ScrollView>
 
       {/* Floating Bottom Engagement Bar */}
       <View style={[styles.engagementBar, { backgroundColor: colors.surfaceGlass, borderTopColor: colors.border, paddingBottom: insets.bottom || 12 }]}>
-        {/* <TouchableOpacity style={styles.engagementItem} onPress={handleToggleLike}>
-          <Ionicons name={isLiked ? "heart" : "heart-outline"} size={24} color={isLiked ? "#EF4444" : colors.textSecondary} />
-          <Text style={[styles.engagementText, { color: colors.textSecondary }]}>{engagement?.total_likes || article.likes || 0}</Text>
-        </TouchableOpacity> */}
-
-        {/* <TouchableOpacity style={styles.engagementItem} onPress={() => {}}>
-          <Ionicons name="chatbubble-outline" size={22} color={colors.textSecondary} />
-          <Text style={[styles.engagementText, { color: colors.textSecondary }]}>{engagement?.total_comments || article.comments || 0}</Text>
-        </TouchableOpacity> */}
-
-        {/* <TouchableOpacity style={styles.engagementItem} onPress={handleShare}>
-          <Ionicons name="share-social-outline" size={24} color={colors.textSecondary} />
-          <Text style={[styles.engagementText, { color: colors.textSecondary }]}>{engagement?.total_shares || 0}</Text>
-        </TouchableOpacity> */}
-
-        {/* Likes */}
-        <View style={styles.engagementItem}>
-          <Ionicons name="heart-outline" size={20} color={colors.textSecondary} />
-          <Text style={[styles.engagementText, { color: colors.textSecondary }]}>
-            {engagement?.likes || engagement?.total_likes || article?.likes || 0}
-          </Text>
-        </View>
-
         {/* Comments */}
         <TouchableOpacity
           style={styles.engagementItem}
@@ -393,22 +671,50 @@ export default function NewsDetailScreen() {
           accessibilityLabel="Comments"
           accessibilityRole="button"
         >
-          <Ionicons name="chatbubble-outline" size={20} color={colors.textSecondary} />
+          <Icon name="chatbubble-outline" size={20} color={colors.textSecondary} />
           <Text style={[styles.engagementText, { color: colors.textSecondary }]}>
             {commentCount}
           </Text>
         </TouchableOpacity>
 
-        {/* Shares */}
-        <View style={styles.engagementItem}>
-          <Ionicons name="share-social-outline" size={20} color={colors.textSecondary} />
-          <Text style={[styles.engagementText, { color: colors.textSecondary }]}>
-            {engagement?.shares || engagement?.total_shares || article?.shares || 0}
+        {/* Save for offline reading */}
+        <TouchableOpacity
+          style={styles.engagementItem}
+          onPress={handleToggleOffline}
+          activeOpacity={0.7}
+          accessibilityLabel={isSavedOffline ? 'Remove offline copy' : 'Save for offline reading'}
+          accessibilityRole="button"
+        >
+          <Icon
+            name={isSavedOffline ? 'cloud-done' : 'cloud-download-outline'}
+            size={22}
+            color={isSavedOffline ? '#10B981' : colors.textSecondary}
+          />
+          <Text style={[styles.engagementText, { color: isSavedOffline ? '#10B981' : colors.textSecondary }]}>
+            {isSavedOffline ? 'Saved' : 'Offline'}
           </Text>
-        </View>
+        </TouchableOpacity>
 
-        <TouchableOpacity style={styles.engagementItem} onPress={handleToggleBookmark}>
-          <Ionicons name={bookmarkCheck?.is_bookmarked ? "bookmark" : "bookmark-outline"} size={24} color={bookmarkCheck?.is_bookmarked ? colors.primary : colors.textSecondary} />
+        {/* Reading font size */}
+        <TouchableOpacity
+          style={styles.engagementItem}
+          onPress={() => setIsFontModalOpen(true)}
+          activeOpacity={0.7}
+          accessibilityLabel="Text size"
+          accessibilityRole="button"
+        >
+          <Text style={[styles.fontAaText, { color: colors.textSecondary }]}>Aa</Text>
+        </TouchableOpacity>
+
+        {/* Bookmark */}
+        <TouchableOpacity
+          style={styles.engagementItem}
+          onPress={handleToggleBookmark}
+          activeOpacity={0.7}
+          accessibilityLabel={bookmarkCheck?.is_bookmarked ? 'Remove bookmark' : 'Bookmark story'}
+          accessibilityRole="button"
+        >
+          <Icon name={bookmarkCheck?.is_bookmarked ? "bookmark" : "bookmark-outline"} size={24} color={bookmarkCheck?.is_bookmarked ? colors.primary : colors.textSecondary} />
         </TouchableOpacity>
       </View>
 
@@ -421,6 +727,29 @@ export default function NewsDetailScreen() {
           newsUid={id as string}
         />
       ))}
+
+      <FontSizeModal visible={isFontModalOpen} onClose={() => setIsFontModalOpen(false)} />
+      <ReportContentModal
+        visible={isReportOpen}
+        onClose={() => setIsReportOpen(false)}
+        contentType={isPostType ? 'post' : 'news'}
+        contentId={String(id || '')}
+      />
+      <ShareSheet
+        visible={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        title={article?.title || article?.summary || 'City News Telugu story'}
+        summary={article?.summary}
+        url={id ? buildShareUrl(contentType, String(id)) : ''}
+        imageUrl={
+          heroImageUri && !isInvalidOrMockImageUrl(heroImageUri) ? heroImageUri : undefined
+        }
+        category={categoryName}
+        source={article?.source}
+        publishedAt={article?.created_at}
+        shareCount={articleShareCount}
+        onShared={handleShared}
+      />
     </View>
   );
 }
@@ -439,8 +768,21 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'center',
     paddingHorizontal: Spacing.lg,
     zIndex: 100,
+  },
+  loadingMoreWrapper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginVertical: Spacing.md,
+    padding: Spacing.sm,
+  },
+  loadingMoreText: {
+    fontSize: 13,
+    fontFamily: 'Poppins_500Medium',
   },
   circularButton: {
     width: 44,
@@ -471,6 +813,7 @@ const styles = StyleSheet.create({
     height: 180,
   },
   content: {
+    flexGrow: 1,
     paddingHorizontal: Spacing.lg,
     paddingBottom: 40,
     backgroundColor: 'inherit',
@@ -487,6 +830,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 6,
+  },
+  offlineBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginLeft: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+  },
+  offlineBadgeText: {
+    fontSize: 10,
+    fontWeight: '700',
+    fontFamily: 'Poppins_700Bold',
+    color: '#10B981',
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
   },
   categoryBadgeText: {
     fontSize: 12,
@@ -509,16 +869,16 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontFamily: 'Poppins_700Bold',
     lineHeight: 32,
-    marginBottom: 6,
+    marginBottom: 10,
     letterSpacing: -0.3,
     includeFontPadding: false,
   },
   byline: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingBottom: 6,
+    paddingBottom: 8,
     borderBottomWidth: 1,
-    marginBottom: Spacing.sm,
+    marginBottom: 10,
   },
   authorAvatar: {
     width: 48,
@@ -548,14 +908,19 @@ const styles = StyleSheet.create({
     fontFamily: 'Poppins_600SemiBold',
   },
   articleBody: {
+    flexGrow: 1,
     marginTop: 0,
   },
   leadIn: {
     fontSize: 18,
     fontFamily: 'Poppins_600SemiBold',
-    lineHeight: 28,
+    lineHeight: 32,
     marginBottom: Spacing.lg,
     opacity: 0.9,
+  },
+  bodyParagraph: {
+    fontFamily: 'Poppins_400Regular',
+    marginBottom: Spacing.md,
   },
   bodyText: {
     fontSize: 17,
@@ -622,6 +987,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     fontFamily: 'Poppins_600SemiBold',
+  },
+  reportLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    marginTop: 16,
+    paddingVertical: 6,
+  },
+  reportLinkText: {
+    fontSize: 11,
+    fontFamily: 'Poppins_400Regular',
+  },
+  fontAaText: {
+    fontSize: 18,
+    fontFamily: 'Poppins_700Bold',
+    lineHeight: 22,
   },
   engagementBar: {
     position: 'absolute',

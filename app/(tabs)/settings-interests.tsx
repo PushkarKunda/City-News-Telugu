@@ -10,14 +10,13 @@ import {
     useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter } from 'expo-router';
-import { Colors } from '@/constants/Colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useCategoriesAll } from '@/hooks/useApi';
 import { usersApi } from '@/services/api/users';
 import { SelectListSkeleton } from '@/components/ui/SkeletonScreens';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useAuthStore } from '@/store/authStore';
 import { useAppAlert } from '@/components/AppAlert';
 import { getUserFacingError } from '@/services/api/client';
@@ -95,9 +94,7 @@ function CategoryCard({
     onPress,
     cardWidth,
 }: CategoryCardProps) {
-    const colorScheme = useAppColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
+    const { colors, isDark } = useTheme();
     const scale = useRef(new Animated.Value(1)).current;
 
     const categoryColor = color || colors.primary;
@@ -142,7 +139,7 @@ function CategoryCard({
             >
                 {isSelected && (
                     <View style={styles.checkBadge}>
-                        <Ionicons name="checkmark-circle" size={20} color={categoryColor} />
+                        <Icon name="checkmark-circle" size={20} color={categoryColor} />
                     </View>
                 )}
                 <View
@@ -158,7 +155,7 @@ function CategoryCard({
                         },
                     ]}
                 >
-                    <Ionicons
+                    <Icon
                         name={iconName as any}
                         size={22}
                         color={isSelected ? '#FFFFFF' : categoryColor}
@@ -188,8 +185,7 @@ function CategoryCard({
 
 export default function SettingsInterestsScreen() {
     const { alert, AlertComponent } = useAppAlert();
-    const colorScheme = useAppColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
+    const { colors, scheme: colorScheme } = useTheme();
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { width: screenWidth } = useWindowDimensions();
@@ -356,7 +352,7 @@ export default function SettingsInterestsScreen() {
                     onPress={() => router.push('/(tabs)/settings')}
                     activeOpacity={0.7}
                 >
-                    <Ionicons name="arrow-back" size={22} color={colors.text} />
+                    <Icon name="arrow-back" size={22} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>
                     Interests
@@ -416,7 +412,7 @@ export default function SettingsInterestsScreen() {
 
                 {categoriesList.length === 0 ? (
                     <View style={styles.emptyState}>
-                        <Ionicons
+                        <Icon
                             name="newspaper-outline"
                             size={48}
                             color={colors.textTertiary}
@@ -494,7 +490,7 @@ export default function SettingsInterestsScreen() {
                         }
                         disabled={isSaving}
                     >
-                        <Ionicons
+                        <Icon
                             name="checkmark"
                             size={20}
                             color="#FFF"

@@ -10,14 +10,13 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter } from 'expo-router';
-import { Colors } from '@/constants/Colors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguagesList } from '@/hooks/useApi';
 import { usersApi } from '@/services/api/users';
 import { SelectListSkeleton } from '@/components/ui/SkeletonScreens';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useAuthStore } from '@/store/authStore';
 import { useAppAlert } from '@/components/AppAlert';
 import { getUserFacingError } from '@/services/api/client';
@@ -49,9 +48,7 @@ function LanguageCard({
   onPress,
   cardWidth,
 }: LanguageCardProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
 
   return (
@@ -93,7 +90,7 @@ function LanguageCard({
       >
         {isSelected && (
           <View style={styles.checkBadge}>
-            <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+            <Icon name="checkmark-circle" size={20} color={colors.primary} />
           </View>
         )}
         <View
@@ -142,8 +139,7 @@ function LanguageCard({
 
 export default function SettingsLanguageScreen() {
   const { alert, AlertComponent } = useAppAlert();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
@@ -299,7 +295,7 @@ export default function SettingsLanguageScreen() {
           onPress={() => router.push('/(tabs)/settings')}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <Icon name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>
           Language
@@ -397,7 +393,7 @@ export default function SettingsLanguageScreen() {
             }
             disabled={isSaving}
           >
-            <Ionicons
+            <Icon
               name="checkmark"
               size={20}
               color="#FFF"

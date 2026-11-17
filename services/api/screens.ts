@@ -143,9 +143,38 @@ function fallbackValue<T>(result: PromiseSettledResult<T>, name: string, errors:
 }
 
 export const screensApi = {
-  getNewsDetail: (uid: string, signal?: AbortSignal): Promise<NewsDetailScreenResponse> => request({
-    url: API_ROUTES.screens.newsDetail(uid), method: 'GET', signal,
-  }),
+  getNewsDetail: async (uid: string, signal?: AbortSignal): Promise<NewsDetailScreenResponse> => {
+    const version = getSessionVersion();
+    try {
+      return await request<NewsDetailScreenResponse>({
+        url: API_ROUTES.screens.newsDetail(uid),
+        method: 'GET',
+        signal,
+      });
+    } catch (screenErr) {
+      allowFallback(screenErr, signal, version);
+      console.warn('[screensApi.getNewsDetail] /screens/news failed, falling back to modular endpoints:', screenErr);
+      const [articleRes, engagementRes, bookmarkRes, commentsRes, adsRes] = await Promise.allSettled([
+        newsApi.getById(uid),
+        newsApi.getEngagement(uid),
+        engagementApi.checkBookmark(uid, 'news'),
+        newsApi.getComments(uid, 1, 20),
+        contentApi.getActiveAdvertisements(),
+      ]);
+      allowFallback(screenErr, signal, version);
+      if (articleRes.status === 'rejected') throw articleRes.reason;
+      const errors: Record<string, string> = {};
+      const bookmark = bookmarkRes.status === 'fulfilled' ? bookmarkRes.value : { is_bookmarked: false };
+      return {
+        article: fallbackValue(articleRes, 'article', errors),
+        engagement: fallbackValue(engagementRes, 'engagement', errors),
+        bookmark,
+        comments: fallbackValue(commentsRes, 'comments', errors),
+        ads: fallbackValue(adsRes, 'ads', errors) ?? [],
+        errors,
+      };
+    }
+  },
   getHome: async (params?: {
     cursor?: string;
     limit?: number;

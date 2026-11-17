@@ -11,11 +11,10 @@ import {
     DimensionValue,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Colors } from '@/constants/Colors';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useCitiesList } from '@/hooks/useApi';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { SelectListSkeleton } from '@/components/ui/SkeletonScreens';
@@ -47,9 +46,7 @@ function CityCard({
     marginRight,
     marginBottom,
 }: CityCardProps) {
-    const colorScheme = useAppColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
+    const { colors, isDark } = useTheme();
     const scale = useRef(new Animated.Value(1)).current;
 
     const handlePressIn = () => {
@@ -106,7 +103,7 @@ function CityCard({
                         },
                     ]}
                 >
-                    <Ionicons
+                    <Icon
                         name="location"
                         size={24}
                         color={isSelected ? '#FFFFFF' : colors.primary}
@@ -135,8 +132,7 @@ function CityCard({
 
 export default function CitiesScreen() {
     const { alert, AlertComponent } = useAppAlert();
-    const colorScheme = useAppColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
+    const { colors, scheme: colorScheme } = useTheme();
     const router = useRouter();
     const { district } = useLocalSearchParams<{
         state?: string;
@@ -242,27 +238,71 @@ export default function CitiesScreen() {
 
     // ─── No Cities Found ───────────────────────────────────────────────────────
 
+    const handleContinueWithoutCity = () => {
+        const { setOnboardingData } = useAuthStore.getState();
+        setOnboardingData({ city_id: null });
+        router.push('/(onboarding)/interests');
+    };
+
     if (cities.length === 0) {
+        const formattedDistrictName = district
+            ? district.charAt(0).toUpperCase() + district.slice(1)
+            : 'Selected District';
+
         return (
             <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
                 <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
                 <View style={styles.errorContainer}>
-                    <Ionicons
-                        name="alert-circle-outline"
-                        size={64}
-                        color={colors.textSecondary}
-                    />
-                    <Text style={[styles.errorText, { color: colors.text }]}>
-                        No cities found
+                    <View
+                        style={{
+                            width: 80,
+                            height: 80,
+                            borderRadius: 40,
+                            backgroundColor: colorScheme === 'dark' ? '#2A2A4D' : '#E6E7FB',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            marginBottom: 20,
+                        }}
+                    >
+                        <Icon
+                            name="location-sharp"
+                            size={40}
+                            color={colors.primary}
+                        />
+                    </View>
+                    <Text style={[styles.errorText, { color: colors.text, textAlign: 'center' }]}>
+                        {formattedDistrictName} News
                     </Text>
-                    <Text style={[styles.errorSubtext, { color: colors.textSecondary }]}>
-                        Please go back and select a different district
+                    <Text style={[styles.errorSubtext, { color: colors.textSecondary, textAlign: 'center', marginTop: 8, lineHeight: 22 }]}>
+                        Granular cities are not required for this district. Your feed will automatically include all news from across {formattedDistrictName}.
                     </Text>
                     <TouchableOpacity
-                        style={[styles.backButtonAlt, { backgroundColor: colors.primary }]}
+                        style={[
+                            styles.backButtonAlt,
+                            {
+                                backgroundColor: colors.primary,
+                                marginTop: 32,
+                                width: '100%',
+                                maxWidth: 280,
+                                height: 52,
+                                borderRadius: 14,
+                                justifyContent: 'center',
+                                alignItems: 'center',
+                            },
+                        ]}
+                        onPress={handleContinueWithoutCity}
+                    >
+                        <Text style={[styles.backButtonText, { fontSize: 16, fontWeight: '600' }]}>
+                            Continue to Interests
+                        </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                        style={{ marginTop: 16, padding: 8 }}
                         onPress={() => router.back()}
                     >
-                        <Text style={styles.backButtonText}>Go Back</Text>
+                        <Text style={{ color: colors.textSecondary, fontFamily: 'Poppins_500Medium', fontSize: 13 }}>
+                            Choose a different district
+                        </Text>
                     </TouchableOpacity>
                 </View>
             </SafeAreaView>
@@ -306,7 +346,7 @@ export default function CitiesScreen() {
                     onPress={() => router.back()}
                     activeOpacity={0.7}
                 >
-                    <Ionicons name="arrow-back" size={24} color={colors.text} />
+                    <Icon name="arrow-back" size={24} color={colors.text} />
                 </TouchableOpacity>
 
                 <Text
@@ -366,7 +406,7 @@ export default function CitiesScreen() {
                             },
                         ]}
                     >
-                        <Ionicons
+                        <Icon
                             name="search-outline"
                             size={20}
                             color={colors.textSecondary}

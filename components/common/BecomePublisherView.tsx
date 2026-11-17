@@ -7,11 +7,10 @@ import {
     TouchableOpacity,
     ScrollView,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { StatusBar } from 'expo-status-bar';
 import { useGoogleFirebaseAuth } from '@/hooks/useGoogleFirebaseAuth';
 import { useAppAlert } from '@/components/AppAlert';
@@ -27,9 +26,7 @@ export const BecomePublisherView = ({
     title = 'Publisher Access',
 }: BecomePublisherViewProps) => {
     const router = useRouter();
-    const colorScheme = useAppColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
+    const { colors, isDark } = useTheme();
     const insets = useSafeAreaInsets();
     const { alert, AlertComponent } = useAppAlert();
     const {
@@ -41,7 +38,7 @@ export const BecomePublisherView = ({
             router.push('/(onboarding)/edit-profile');
         },
         onError: (error) => {
-            alert('Google Sign-In Failed', getUserFacingError(error, 'Please try again.'), [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+            alert.error('Google Sign-In Failed', getUserFacingError(error, 'Please try again.'));
         },
     });
 
@@ -67,7 +64,7 @@ export const BecomePublisherView = ({
                     onPress={onBack}
                     activeOpacity={0.7}
                 >
-                    <Ionicons name="arrow-back" size={24} color={colors.text} />
+                    <Icon name="arrow-back" size={24} color={colors.text} />
                 </TouchableOpacity>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>{title}</Text>
                 <View style={styles.headerSpacer} />
@@ -84,7 +81,7 @@ export const BecomePublisherView = ({
 
                     {/* Icon */}
                     <View style={[styles.iconCircle, { backgroundColor: colors.primaryLight }]}>
-                        <Ionicons name="shield-checkmark" size={48} color={colors.primary} />
+                        <Icon name="shield-checkmark" size={48} color={colors.primary} />
                     </View>
 
                     {/* Title */}
@@ -106,7 +103,7 @@ export const BecomePublisherView = ({
                                     styles.featureIcon,
                                     { backgroundColor: colors.primaryLight },
                                 ]}>
-                                    <Ionicons
+                                    <Icon
                                         name={feature.icon as any}
                                         size={20}
                                         color={colors.primary}
@@ -135,11 +132,11 @@ export const BecomePublisherView = ({
                         disabled={!isGoogleReady || isGoogleLoading}
                         activeOpacity={0.8}
                     >
-                        <Ionicons name="logo-google" size={18} color="#FFFFFF" />
+                        <Icon name="logo-google" size={18} color="#FFFFFF" />
                         <Text style={styles.googleButtonText}>
                             {isGoogleLoading ? 'Signing in...' : 'Sign in with Google to Continue'}
                         </Text>
-                        <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                        <Icon name="arrow-forward" size={16} color="#FFFFFF" />
                     </TouchableOpacity>
 
                     {/* Back Button */}

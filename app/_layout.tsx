@@ -13,7 +13,7 @@ import {
   NotoSansTelugu_700Bold,
 } from '@expo-google-fonts/noto-sans-telugu';
 
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 
@@ -31,13 +31,10 @@ import {
   AppState,
   Platform,
 } from 'react-native';
-import {
-  Ionicons,
-  MaterialIcons,
-  Feather,
-  MaterialCommunityIcons,
-} from '@expo/vector-icons';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Icon } from '@/components/ui/icons';
+import FontAwesome from '@expo/vector-icons/FontAwesome';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { haptics } from '@/utils/haptics';
 
 // ✅ CRITICAL: Firebase imports before usage
 import '@react-native-firebase/app';
@@ -49,8 +46,7 @@ import { checkFirebaseConnection } from '@/services/firebase';
 import { useAuthStore } from '@/store/authStore';
 import { useStore } from '@/store/useStore';
 import { setOnUnauthorizedCallback } from '@/services/api/client';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
-import { Colors } from '@/constants/Colors';
+import { useTheme } from '@/hooks/useTheme';
 import { useRealtimeReconciliation } from '@/hooks/useRealtimeReconciliation';
 import { PushNotificationsProvider } from '@/hooks/usePushNotifications';
 import { bindQueryFocus } from '@/services/queryFocus';
@@ -126,26 +122,128 @@ function RealtimeInitializer({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// ─── Non-Blocking Offline Banner ─────────────────────────────────────────────
+function OfflineNotice({ colors, isDark }: { colors: any; isDark: boolean }) {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const [isConnected, setIsConnected] = useState(true);
+  const [dismissed, setDismissed] = useState(false);
+  const [justReconnected, setJustReconnected] = useState(false);
+
+  useEffect(() => {
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = NetInfo.addEventListener((netState) => {
+      const connected = netState.isConnected ?? true;
+      if (connected && !isConnected) {
+        setJustReconnected(true);
+        setIsConnected(true);
+        reconnectTimer = setTimeout(() => {
+          setJustReconnected(false);
+        }, 2800);
+      } else if (!connected && isConnected) {
+        setIsConnected(false);
+        setDismissed(false);
+        setJustReconnected(false);
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+    };
+  }, [isConnected]);
+
+  if ((isConnected && !justReconnected) || dismissed) {
+    return null;
+  }
+
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        styles.offlineBannerWrap,
+        { top: Math.max(insets.top + 6, 16) },
+      ]}
+    >
+      <View
+        style={[
+          styles.offlineBannerCard,
+          justReconnected
+            ? styles.onlineCardBg
+            : isDark
+              ? styles.offlineDarkBg
+              : styles.offlineLightBg,
+        ]}
+      >
+        <Icon
+          name={justReconnected ? 'checkmark-circle' : 'cloud-offline'}
+          size={16}
+          color={justReconnected ? '#10B981' : '#F59E0B'}
+          style={{ marginRight: 8 }}
+        />
+        <Text
+          style={[
+            styles.offlineText,
+            {
+              color: justReconnected
+                ? isDark
+                  ? '#A7F3D0'
+                  : '#065F46'
+                : isDark
+                  ? '#F1F5F9'
+                  : '#1E293B',
+            },
+          ]}
+          numberOfLines={1}
+        >
+          {justReconnected
+            ? 'తిరిగి కనెక్ట్ అయ్యారు · Back online'
+            : 'ఆఫ్‌లైన్‌లో ఉన్నారు · Reading cached news'}
+        </Text>
+
+        {!justReconnected && (
+          <TouchableOpacity
+            style={styles.offlineActionBtn}
+            onPress={() => {
+              haptics.tap();
+              router.push('/(tabs)/reading-history');
+            }}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.offlineActionText}>Saved</Text>
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          style={styles.offlineDismissBtn}
+          onPress={() => {
+            haptics.tap();
+            setDismissed(true);
+          }}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityLabel="Dismiss offline banner"
+        >
+          <Icon name="close" size={14} color={isDark ? '#94A3B8' : '#64748B'} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
 // ─── Root Layout ──────────────────────────────────────────────────────────────
 export default function RootLayout() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
 
   // ✅ Zustand selectors (avoid full store destructuring)
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const user = useAuthStore((state) => state.user);
 
-  const [isConnected, setIsConnected] = useState(true);
-  const [showNetworkError, setShowNetworkError] = useState(false);
   const [, setAppReady] = useState(false);
 
   // ─── Font Loading ─────────────────────────────────────────────────────────
-  // Icon fonts are preloaded here (each set's `.font` map is keyed exactly as
-  // the icon components expect) so glyphs render on first paint. Without this
-  // each <Ionicons>/<MaterialIcons> mounts with an empty Text placeholder and
-  // waits for its own async Font.loadAsync — if that stalls, icons render
-  // blank while labels still show.
+  // App icons are SVG-based (Lucide) so they need no font preload. Only the
+  // handful of brand marks (Google, WhatsApp, YouTube, ...) still use the
+  // FontAwesome font, so we preload just that.
   const [fontsLoaded, fontError] = useFonts({
     Poppins_400Regular,
     Poppins_500Medium,
@@ -154,20 +252,7 @@ export default function RootLayout() {
     NotoSansTelugu_400Regular,
     NotoSansTelugu_600SemiBold,
     NotoSansTelugu_700Bold,
-    ...Ionicons.font,
-    ...MaterialIcons.font,
-    ...Feather.font,
-    ...MaterialCommunityIcons.font,
-    // FontAwesome5Free registers per-style families
-    'FontAwesome5Free-Regular': require(
-      '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Regular.ttf'
-    ),
-    'FontAwesome5Free-Solid': require(
-      '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Solid.ttf'
-    ),
-    'FontAwesome5Free-Brand': require(
-      '@expo/vector-icons/build/vendor/react-native-vector-icons/Fonts/FontAwesome5_Brands.ttf'
-    ),
+    ...FontAwesome.font,
   });
 
   // ─── Firebase Init ────────────────────────────────────────────────────────
@@ -192,16 +277,6 @@ export default function RootLayout() {
       unsubscribe();
       setOnUnauthorizedCallback(null);
     };
-  }, []);
-
-  // ─── Network Monitoring ──────────────────────────────────────────────────
-  useEffect(() => {
-    const unsubscribe = NetInfo.addEventListener((netState) => {
-      const connected = netState.isConnected ?? true;
-      setIsConnected(connected);
-      setShowNetworkError(!connected);
-    });
-    return () => unsubscribe();
   }, []);
 
   // ─── Fetch Current User Profile & Sync Provider ──────────────────────────
@@ -292,56 +367,27 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="posts/[id]"
+                  options={{
+                    animation: 'slide_from_right',
+                  }}
+                />
+                <Stack.Screen
                   name="(publisher)"
+                  options={{
+                    animation: 'slide_from_right',
+                  }}
+                />
+                <Stack.Screen
+                  name="webview"
                   options={{
                     animation: 'slide_from_right',
                   }}
                 />
               </Stack>
 
-              {/* Offline Network Warning Banner */}
-              {showNetworkError && !isConnected && (
-                <View
-                  style={[
-                    StyleSheet.absoluteFill,
-                    styles.centerContainer,
-                    { backgroundColor: colors.background },
-                  ]}
-                >
-                  <View style={styles.centerContent}>
-                    <View
-                      style={[
-                        styles.iconContainer,
-                        { backgroundColor: colors.primaryLight },
-                      ]}
-                    >
-                      <Ionicons name="cloud-offline" size={56} color={colors.primary} />
-                    </View>
-                    <Text style={[styles.errorTitle, { color: colors.text }]}>
-                      No Internet Connection
-                    </Text>
-                    <Text
-                      style={[styles.errorMessage, { color: colors.textSecondary }]}
-                    >
-                      Please check your network and try again.
-                    </Text>
-                    <TouchableOpacity
-                      style={[styles.retryButton, { backgroundColor: colors.primary }]}
-                      onPress={() => {
-                        NetInfo.fetch().then((netState) => {
-                          if (netState.isConnected) {
-                            setShowNetworkError(false);
-                          }
-                        });
-                      }}
-                      activeOpacity={0.8}
-                    >
-                      <Ionicons name="refresh" size={20} color="#FFFFFF" />
-                      <Text style={styles.retryText}>Retry Connection</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
+              {/* Non-blocking Offline Notification Banner */}
+              <OfflineNotice colors={colors} isDark={isDark} />
             </GestureHandlerRootView>
           </RealtimeInitializer>
         </PushNotificationsProvider>
@@ -352,59 +398,61 @@ export default function RootLayout() {
 
 // ─── Styles ──────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  offlineBannerWrap: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    zIndex: 9999,
     alignItems: 'center',
-    paddingHorizontal: 24,
   },
-  centerContent: {
-    alignItems: 'center',
-    maxWidth: 340,
-    width: '100%',
-  },
-  iconContainer: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 24,
-  },
-  errorTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    fontFamily: 'Poppins_700Bold',
-    marginBottom: 12,
-    textAlign: 'center',
-  },
-  errorMessage: {
-    fontSize: 15,
-    fontFamily: 'Poppins_400Regular',
-    textAlign: 'center',
-    marginBottom: 32,
-    lineHeight: 22,
-  },
-  retryButton: {
+  offlineBannerCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 28,
-    gap: 8,
-    width: '100%',
-    shadowColor: '#4648D4',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
+    borderRadius: 24,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 6,
+    maxWidth: 420,
+    width: '100%',
   },
-  retryText: {
+  offlineLightBg: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
+  },
+  offlineDarkBg: {
+    backgroundColor: '#1E293B',
+    borderColor: '#334155',
+  },
+  onlineCardBg: {
+    backgroundColor: '#ECFDF5',
+    borderColor: '#A7F3D0',
+  },
+  offlineText: {
+    flex: 1,
+    fontSize: 12,
+    fontFamily: 'Poppins_500Medium',
+  },
+  offlineActionBtn: {
+    backgroundColor: '#4648D4',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+    marginLeft: 6,
+  },
+  offlineActionText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 11,
     fontWeight: '600',
     fontFamily: 'Poppins_600SemiBold',
+  },
+  offlineDismissBtn: {
+    marginLeft: 6,
+    padding: 3,
   },
   loadingCard: {
     padding: 48,

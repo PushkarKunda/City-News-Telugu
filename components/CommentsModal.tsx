@@ -13,7 +13,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { useAppAlert } from '@/components/AppAlert';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -23,8 +23,7 @@ import { useNewsComments, useAddComment, useDeleteComment, newsKeys } from '@/ho
 import { NewsComment, CommentsPage } from '@/services/api/news';
 import { useAuthStore } from '@/store/authStore';
 import { useCommentCountStore } from '@/store/commentCountStore';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { formatTimeAgo } from '@/utils/formatters';
 import { getInitials } from '@/utils/initials';
 
@@ -151,7 +150,7 @@ const CommentItem = React.memo(
               </View>
             ) : isFailed ? (
               <View style={styles.failedStatusRow}>
-                <Ionicons name="alert-circle" size={13} color="#DC2626" style={{ marginRight: 3 }} />
+                <Icon name="alert-circle" size={13} color="#DC2626" style={{ marginRight: 3 }} />
                 <Text style={styles.failedBadgeText}>Failed to send</Text>
               </View>
             ) : (
@@ -191,7 +190,7 @@ const CommentItem = React.memo(
               accessibilityLabel="Retry sending comment"
               accessibilityRole="button"
             >
-              <Ionicons name="refresh" size={12} color="#DC2626" style={{ marginRight: 2 }} />
+              <Icon name="refresh" size={12} color="#DC2626" style={{ marginRight: 2 }} />
               <Text style={styles.retryBtnText}>Retry</Text>
             </TouchableOpacity>
 
@@ -202,7 +201,7 @@ const CommentItem = React.memo(
               accessibilityLabel="Discard comment"
               accessibilityRole="button"
             >
-              <Ionicons name="close" size={16} color={colors.textTertiary} />
+              <Icon name="close" size={16} color={colors.textTertiary} />
             </TouchableOpacity>
           </View>
         ) : isSelf && !isSending ? (
@@ -213,7 +212,7 @@ const CommentItem = React.memo(
             accessibilityLabel="Delete comment"
             accessibilityRole="button"
           >
-            <Ionicons name="trash-outline" size={16} color={colors.textTertiary} />
+            <Icon name="trash-outline" size={16} color={colors.textTertiary} />
           </TouchableOpacity>
         ) : null}
       </View>
@@ -226,9 +225,7 @@ CommentItem.displayName = 'CommentItem';
 // ─── Modal ────────────────────────────────────────────────────────────────────
 
 export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps) => {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const isFocused = useIsFocused();
@@ -367,10 +364,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
     // Login Check: preserve draft and prompt user to login if not authenticated
     if (!isAuthenticated) {
       useCommentCountStore.getState().setDraft(newsUid, textToSend);
-      alert(
-        'Sign in required',
-        'Please sign in to post comments. Your comment draft has been saved.',
-        [
+      alert.warning('Sign in required', 'Please sign in to post comments. Your comment draft has been saved.', [
           { text: 'Cancel', style: 'cancel' },
           {
             text: 'Sign In',
@@ -379,9 +373,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
               router.push('/(auth)/login');
             },
           },
-        ],
-        { icon: 'lock-closed-outline', iconColor: '#F59E0B' }
-      );
+        ]);
       return;
     }
 
@@ -452,7 +444,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
 
   const handleDeleteComment = useCallback(
     (commentId: number) => {
-      alert('Delete Comment', 'Are you sure you want to delete this comment?', [
+      alert.error('Delete Comment', 'Are you sure you want to delete this comment?', [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
@@ -461,7 +453,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
             deleteComment({ uid: newsUid, commentId });
           },
         },
-      ], { icon: 'trash-outline', iconColor: '#EF4444' });
+      ]);
     },
     [deleteComment, newsUid, alert]
   );
@@ -515,7 +507,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
           {/* Header with real-time count */}
           <View style={[styles.header, { borderBottomColor: colors.divider }]}>
             <View style={styles.headerTitleRow}>
-              <Ionicons name="chatbubbles" size={18} color={colors.primary} style={{ marginRight: 8 }} />
+              <Icon name="chatbubbles" size={18} color={colors.primary} style={{ marginRight: 8 }} />
               <Text
                 style={[styles.headerTitle, { color: colors.text }]}
                 maxFontSizeMultiplier={1.25}
@@ -530,7 +522,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
               accessibilityLabel="Close comments"
               accessibilityRole="button"
             >
-              <Ionicons name="close" size={22} color={colors.textSecondary} />
+              <Icon name="close" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -541,7 +533,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
             </View>
           ) : isError ? (
             <View style={styles.emptyContainer}>
-              <Ionicons name="cloud-offline-outline" size={48} color={colors.textTertiary} />
+              <Icon name="cloud-offline-outline" size={48} color={colors.textTertiary} />
               <Text style={[styles.emptyText, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.25}>
                 Couldn’t load comments.
               </Text>
@@ -550,7 +542,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
                 style={[styles.retryBtn, { backgroundColor: colors.primary + '20', marginTop: 12 }]}
                 activeOpacity={0.7}
               >
-                <Ionicons name="refresh" size={14} color={colors.primary} style={{ marginRight: 4 }} />
+                <Icon name="refresh" size={14} color={colors.primary} style={{ marginRight: 4 }} />
                 <Text style={[styles.retryBtnText, { color: colors.primary }]}>Try again</Text>
               </TouchableOpacity>
             </View>
@@ -583,7 +575,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
               }
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
-                  <Ionicons name="chatbubbles-outline" size={48} color={colors.textTertiary} />
+                  <Icon name="chatbubbles-outline" size={48} color={colors.textTertiary} />
                   <Text
                     style={[styles.emptyText, { color: colors.textSecondary }]}
                     maxFontSizeMultiplier={1.25}
@@ -639,7 +631,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
               {isAdding ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Ionicons name="send" size={17} color="#FFFFFF" />
+                <Icon name="send" size={17} color="#FFFFFF" />
               )}
             </TouchableOpacity>
           </View>

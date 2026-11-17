@@ -1,28 +1,19 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Pressable,
-  Share,
-  Animated,
-  Platform,
-  AppStateStatus,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Pressable, Animated, AppStateStatus } from 'react-native';
+import { haptics } from '@/utils/haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { Icon } from '@/components/ui/icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { type Post } from '@/services/api/posts';
 import { followApi } from '@/services/api/follow';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useLikePost, useSharePost } from '@/hooks/usePosts';
 import { useAddBookmark, useRemoveBookmark } from '@/hooks/useEngagement';
 import { useRelativeTime } from '@/hooks/useRelativeTime';
+import { ShareSheet } from '@/components/ShareSheet';
 import { isInvalidOrMockImageUrl } from '@/utils/imageResolver';
+import { buildShareUrl, type SharePlatform } from '@/utils/share';
 import InitialsAvatar from '@/components/InitialsAvatar';
 
 export interface PostCardProps {
@@ -116,13 +107,13 @@ const PostCardInner: React.FC<PostCardProps> = ({
   bottomOffset = 22,
   bottomLift,
 }) => {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
 
   // ─── Engagement States ──────────────────────────────────────────────────────
   const [liked, setLiked] = useState(Boolean(post.is_liked));
   const [likeCount, setLikeCount] = useState(post.like_count || 0);
   const [shareCount, setShareCount] = useState(post.share_count || 0);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [bookmarked, setBookmarked] = useState(initialBookmarked);
   const [isFollowing, setIsFollowing] = useState(false);
   const likeRequestRef = useRef(false);
@@ -253,9 +244,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
     setLikeCount((prev) => Math.max(0, prev + countDiff));
     triggerScaleAnimation(likeScale, 1.4);
 
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    haptics.tap();
 
     toggleLike(post.post_uid, {
       onSuccess: (data: { liked?: boolean; like_count?: number }) => {
@@ -278,9 +267,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
     setBookmarked(nextState);
     triggerScaleAnimation(bookmarkScale, 1.35);
 
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    haptics.tap();
 
     if (nextState) {
       addBookmark(
@@ -299,31 +286,27 @@ const PostCardInner: React.FC<PostCardProps> = ({
     }
   }, [bookmarked, post.post_uid, addBookmark, removeBookmark, bookmarkScale]);
 
-  // Share Handler
-  const handleShare = useCallback(async () => {
-    try {
-      triggerScaleAnimation(shareScale, 1.25);
-      setShareCount((prev) => prev + 1);
-      sharePostMutation({ postUid: post.post_uid, platform: 'native' });
+  // Share handler — opens the branded share sheet; the count is recorded when
+  // the reader actually picks a destination.
+  const handleShareOpen = useCallback(() => {
+    triggerScaleAnimation(shareScale, 1.25);
+    setIsShareOpen(true);
+  }, [shareScale]);
 
-      const shareUrl = `https://citynewstelugu.com/posts/${post.post_uid}`;
-      await Share.share({
-        message: `${post.content ? post.content + '\n\n' : ''}Check out this post on City News Telugu:\n${shareUrl}`,
-        url: Platform.OS === 'ios' ? shareUrl : undefined,
-      });
-    } catch {
-      // Sharing is best-effort; ignore cancellation or share failures.
-    }
-  }, [post.post_uid, post.content, sharePostMutation, shareScale]);
+  const handleShared = useCallback(
+    (platform: SharePlatform) => {
+      setShareCount((prev) => prev + 1);
+      sharePostMutation({ postUid: post.post_uid, platform });
+    },
+    [post.post_uid, sharePostMutation]
+  );
 
   // Follow author handler
   const handleFollowToggle = useCallback(async () => {
     if (!post.user_uid || post.user_uid === currentUserId) return;
     const next = !isFollowing;
     setIsFollowing(next);
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    haptics.tap();
     try {
       if (next) {
         await followApi.followUser(post.user_uid);
@@ -400,6 +383,12 @@ const PostCardInner: React.FC<PostCardProps> = ({
   useEffect(() => {
     setShowAllTags(false);
   }, [post.post_uid]);
+
+  // The sheet shows a compact headline; the full caption stays in the message.
+  const shareTitle = useMemo(() => {
+    const text = (displayCaption || 'Community post').replace(/\s+/g, ' ').trim();
+    return text.length > 90 ? `${text.slice(0, 87).trimEnd()}…` : text;
+  }, [displayCaption]);
 
   const activeCommentCount = commentCountOverride ?? (post.comment_count || 0);
   const compactLikeCount = formatCompactCount(likeCount);
@@ -499,7 +488,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
                   <Text style={styles.textExpanderPillLabel}>
                     {isTextExpanded ? 'Show Less' : 'Read More...'}
                   </Text>
-                  <Ionicons
+                  <Icon
                     name={isTextExpanded ? 'chevron-up' : 'chevron-down'}
                     size={13}
                     color="#FFFFFF"
@@ -530,7 +519,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
           ]}
           pointerEvents="none"
         >
-          <Ionicons name="heart" size={100} color="#EF4444" style={styles.heartShadow} />
+          <Icon name="heart" size={100} color="#EF4444" style={styles.heartShadow} />
         </Animated.View>
       )}
 
@@ -568,7 +557,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel={isFollowing ? 'Following' : 'Follow author'}
               >
-                <Ionicons
+                <Icon
                   name={isFollowing ? 'checkmark' : 'add'}
                   size={12}
                   color="#FFFFFF"
@@ -663,7 +652,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
         >
           <View style={[styles.actionIconCircle, liked && styles.actionIconCircleActive]}>
             <Animated.View style={{ transform: [{ scale: likeScale }] }}>
-              <Ionicons
+              <Icon
                 name={liked ? 'heart' : 'heart-outline'}
                 size={24}
                 color={liked ? '#EF4444' : '#FFFFFF'}
@@ -686,7 +675,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
           accessibilityLabel={`Comments, ${activeCommentCount} comments`}
         >
           <View style={styles.actionIconCircle}>
-            <Ionicons name="chatbubble-ellipses-outline" size={22} color="#FFFFFF" />
+            <Icon name="chatbubble-ellipses-outline" size={22} color="#FFFFFF" />
           </View>
           {Boolean(compactCommentCount) && (
             <Text style={styles.actionCountLabel}>{compactCommentCount}</Text>
@@ -696,14 +685,14 @@ const PostCardInner: React.FC<PostCardProps> = ({
         {/* 3. Share */}
         <TouchableOpacity
           style={styles.actionButtonContainer}
-          onPress={handleShare}
+          onPress={handleShareOpen}
           activeOpacity={0.8}
           accessibilityRole="button"
           accessibilityLabel={`Share, ${shareCount} shares`}
         >
           <View style={styles.actionIconCircle}>
             <Animated.View style={{ transform: [{ scale: shareScale }] }}>
-              <Ionicons name="share-social-outline" size={22} color="#FFFFFF" />
+              <Icon name="share-social-outline" size={22} color="#FFFFFF" />
             </Animated.View>
           </View>
           {Boolean(compactShareCount) && (
@@ -721,7 +710,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
         >
           <View style={[styles.actionIconCircle, bookmarked && styles.actionIconCircleBookmarked]}>
             <Animated.View style={{ transform: [{ scale: bookmarkScale }] }}>
-              <Ionicons
+              <Icon
                 name={bookmarked ? 'bookmark' : 'bookmark-outline'}
                 size={22}
                 color={bookmarked ? '#F59E0B' : '#FFFFFF'}
@@ -730,6 +719,19 @@ const PostCardInner: React.FC<PostCardProps> = ({
           </View>
         </TouchableOpacity>
       </Animated.View>
+      <ShareSheet
+        visible={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        title={shareTitle}
+        summary={displayCaption && displayCaption !== shareTitle ? displayCaption : undefined}
+        url={buildShareUrl('post', post.post_uid)}
+        imageUrl={hasValidImage ? imageUri : undefined}
+        category="Community"
+        source={userDisplayName}
+        publishedAt={post.created_at}
+        shareCount={shareCount}
+        onShared={handleShared}
+      />
     </View>
   );
 };

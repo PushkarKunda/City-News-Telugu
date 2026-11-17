@@ -1,24 +1,14 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Modal,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  Platform,
-  useWindowDimensions,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { View, Text, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback, useWindowDimensions } from 'react-native';
+import { haptics } from '@/utils/haptics';
+import { Icon } from '@/components/ui/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useReaderFontStore,
   FontSizeLevel,
   FONT_SIZE_CONFIGS,
 } from '@/store/readerFontStore';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
-import { Colors } from '@/constants/Colors';
+import { useTheme } from '@/hooks/useTheme';
 import { TELUGU_FONT_STACK } from '@/constants/Typography';
 
 interface FontSizeModalProps {
@@ -29,9 +19,7 @@ interface FontSizeModalProps {
 const FONT_LEVELS: FontSizeLevel[] = ['small', 'medium', 'large', 'xlarge'];
 
 export const FontSizeModal = React.memo(({ visible, onClose }: FontSizeModalProps) => {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
 
@@ -43,9 +31,7 @@ export const FontSizeModal = React.memo(({ visible, onClose }: FontSizeModalProp
   const setFontSizeLevel = useReaderFontStore((s) => s.setFontSizeLevel);
 
   const handleSelectLevel = (level: FontSizeLevel) => {
-    if (Platform.OS !== 'web') {
-      Haptics.selectionAsync();
-    }
+    haptics.select();
     setFontSizeLevel(level);
   };
 
@@ -113,7 +99,7 @@ export const FontSizeModal = React.memo(({ visible, onClose }: FontSizeModalProp
                   accessibilityLabel="Close font size settings"
                   accessibilityRole="button"
                 >
-                  <Ionicons name="close" size={18} color={colors.text} />
+                  <Icon name="close" size={18} color={colors.text} />
                 </TouchableOpacity>
               </View>
 

@@ -19,13 +19,12 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuthStore, isUserGoogleLinked } from '@/store/authStore';
-import { Colors } from '@/constants/Colors';
 import * as ImagePicker from 'expo-image-picker';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useGoogleFirebaseAuth } from '@/hooks/useGoogleFirebaseAuth';
 import { statusCodes } from '@react-native-google-signin/google-signin';
 import { usersApi, type UserMeResponse, type UpdateMePayload } from '@/services/api';
@@ -55,9 +54,7 @@ interface DialogConfig {
 
 export default function ProfileCompletionScreen() {
   const router = useRouter();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const { width } = useWindowDimensions();
   const queryClient = useQueryClient();
 
@@ -441,7 +438,7 @@ export default function ProfileCompletionScreen() {
             onPress={() => router.back()}
             activeOpacity={0.7}
           >
-            <Ionicons name="arrow-back" size={24} color={colors.primary} />
+            <Icon name="arrow-back" size={24} color={colors.primary} />
           </TouchableOpacity>
         ) : (
           <View style={styles.headerPlaceholder} />
@@ -600,7 +597,7 @@ export default function ProfileCompletionScreen() {
                         },
                       ]}
                     >
-                      <Ionicons name="add" size={20} color="#FFFFFF" />
+                      <Icon name="add" size={20} color="#FFFFFF" />
                     </View>
                   </Animated.View>
                 </Pressable>
@@ -668,7 +665,7 @@ export default function ProfileCompletionScreen() {
                       {name.length}/50
                     </Text>
                   )}
-                  <Feather
+                  <Icon
                     name="user"
                     size={20}
                     color={
@@ -717,7 +714,7 @@ export default function ProfileCompletionScreen() {
                     maxLength={15}
                     editable={false}
                   />
-                  <Feather
+                  <Icon
                     name="phone"
                     size={20}
                     color={
@@ -740,7 +737,7 @@ export default function ProfileCompletionScreen() {
                       },
                     ]}
                   >
-                    <Ionicons
+                    <Icon
                       name="checkmark-circle"
                       size={18}
                       color="#FFFFFF"
@@ -760,7 +757,7 @@ export default function ProfileCompletionScreen() {
                       },
                     ]}
                   >
-                    <Ionicons
+                    <Icon
                       name="information-circle-outline"
                       size={16}
                       color={colors.primary}
@@ -793,7 +790,7 @@ export default function ProfileCompletionScreen() {
                   </Text>
                   {isGoogleLinked && (
                     <View style={styles.linkedBadge}>
-                      <Ionicons name="checkmark-circle" size={13} color="#10B981" />
+                      <Icon name="checkmark-circle" size={13} color="#10B981" />
                       <Text style={styles.linkedBadgeText}>Linked</Text>
                     </View>
                   )}
@@ -815,7 +812,7 @@ export default function ProfileCompletionScreen() {
                           { backgroundColor: isDark ? '#2A2A3E' : '#FFFFFF' },
                         ]}
                       >
-                        <Ionicons name="logo-google" size={18} color="#EA4335" />
+                        <Icon name="logo-google" size={18} color="#EA4335" />
                       </View>
                       <View style={styles.linkedAccountInfo}>
                         <Text
@@ -837,7 +834,7 @@ export default function ProfileCompletionScreen() {
                         </Text>
                       </View>
                     </View>
-                    <Ionicons
+                    <Icon
                       name="checkmark-circle"
                       size={22}
                       color="#10B981"
@@ -860,7 +857,7 @@ export default function ProfileCompletionScreen() {
                       <ActivityIndicator color="#FFFFFF" size="small" />
                     ) : (
                       <>
-                        <Ionicons
+                        <Icon
                           name="logo-google"
                           size={18}
                           color="#FFFFFF"
@@ -964,7 +961,7 @@ export default function ProfileCompletionScreen() {
                     maxLength={10}
                     editable={!isLoadingProfile}
                   />
-                  <Feather
+                  <Icon
                     name="calendar"
                     size={20}
                     color={
@@ -993,7 +990,7 @@ export default function ProfileCompletionScreen() {
                     { backgroundColor: colors.primaryLight },
                   ]}
                 >
-                  <Ionicons
+                  <Icon
                     name="shield-checkmark-outline"
                     size={28}
                     color={colors.primary}
@@ -1079,7 +1076,7 @@ export default function ProfileCompletionScreen() {
                 >
                   {isOnboarded ? 'Save Changes' : 'Finish Setup'}
                 </Text>
-                <Ionicons
+                <Icon
                   name={isOnboarded ? 'save' : 'checkmark-circle'}
                   size={20}
                   color={
@@ -1135,28 +1132,28 @@ export default function ProfileCompletionScreen() {
               ]}
             >
               {dialogConfig.type === 'success' && (
-                <Ionicons
+                <Icon
                   name="checkmark-circle-outline"
                   size={32}
                   color="#10B981"
                 />
               )}
               {dialogConfig.type === 'error' && (
-                <Ionicons
+                <Icon
                   name="alert-circle-outline"
                   size={32}
                   color="#EF4444"
                 />
               )}
               {dialogConfig.type === 'warning' && (
-                <Ionicons
+                <Icon
                   name="warning-outline"
                   size={32}
                   color="#F59E0B"
                 />
               )}
               {dialogConfig.type === 'info' && (
-                <Ionicons
+                <Icon
                   name="information-circle-outline"
                   size={32}
                   color={colors.primary}

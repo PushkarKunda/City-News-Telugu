@@ -1,15 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MaterialIcons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
+import { Icon } from '@/components/ui/icons';
 import { Spacing } from '@/constants/Spacing';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 
 export function Header() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
@@ -22,7 +19,7 @@ export function Header() {
     ]}>
       <View style={[styles.container, { borderBottomColor: colors.border }]}>
         <TouchableOpacity style={styles.iconButton}>
-          <MaterialIcons name="menu" size={28} color={colors.text} />
+          <Icon name="menu" size={28} color={colors.text} />
         </TouchableOpacity>
 
         <Text style={[styles.title, { color: colors.text }]}>
@@ -32,10 +29,10 @@ export function Header() {
 
         <View style={styles.rightActions}>
           <TouchableOpacity style={styles.iconButton}>
-            <MaterialIcons name="search" size={28} color={colors.text} />
+            <Icon name="search" size={28} color={colors.text} />
           </TouchableOpacity>
           <TouchableOpacity style={styles.iconButton}>
-            <MaterialIcons name="notifications-none" size={28} color={colors.text} />
+            <Icon name="notifications-none" size={28} color={colors.text} />
           </TouchableOpacity>
         </View>
       </View>

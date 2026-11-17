@@ -1,9 +1,8 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SectionList, Platform } from 'react-native';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useAppTextScale } from '@/hooks/useAppTextScale';
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { LocalNewsCard, LocalNewsItem } from '@/components/LocalNewsCard';
@@ -16,8 +15,7 @@ import { formatTimeAgo, formatNumber } from '@/utils/formatters';
 const FILTERS = ['All Time', 'Today', 'This Week', 'Newest', 'Nearest'];
 
 export default function LocalScreen() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [activeFilter, setActiveFilter] = useState('All Time');
@@ -164,9 +162,9 @@ export default function LocalScreen() {
           style={[styles.locationPicker, { backgroundColor: colors.surface, borderColor: colors.border }]}
           onPress={() => router.push('/(tabs)/settings-location')}
         >
-          <MaterialIcons name="location-on" size={20} color={colors.textSecondary} />
+          <Icon name="location-on" size={20} color={colors.textSecondary} />
           <Text style={[styles.locationText, { color: colors.text }, scaledFontSize(14)]}>{userLocationStr}</Text>
-          <MaterialIcons name="keyboard-arrow-down" size={20} color={colors.textSecondary} style={styles.locationDropdownIcon} />
+          <Icon name="keyboard-arrow-down" size={20} color={colors.textSecondary} style={styles.locationDropdownIcon} />
         </TouchableOpacity>
       </View>
 
@@ -196,10 +194,10 @@ export default function LocalScreen() {
                   {filter}
                 </Text>
                 {filter === 'Newest' && (
-                  <MaterialIcons name="arrow-downward" size={12} color={isActive ? '#FFF' : colors.textSecondary} style={{ marginLeft: 4 }} />
+                  <Icon name="arrow-downward" size={12} color={isActive ? '#FFF' : colors.textSecondary} style={{ marginLeft: 4 }} />
                 )}
                 {filter === 'Nearest' && (
-                  <MaterialIcons name="near-me" size={12} color={isActive ? '#FFF' : colors.textSecondary} style={{ marginLeft: 4 }} />
+                  <Icon name="near-me" size={12} color={isActive ? '#FFF' : colors.textSecondary} style={{ marginLeft: 4 }} />
                 )}
               </TouchableOpacity>
             );
@@ -240,7 +238,7 @@ export default function LocalScreen() {
         ListEmptyComponent={
           <View style={styles.emptyStateContainer}>
             <View style={[styles.emptyIconCircle, { backgroundColor: colors.primaryLight }]}>
-              <Ionicons name="map-outline" size={48} color={colors.primary} />
+              <Icon name="map-outline" size={48} color={colors.primary} />
             </View>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>No Local Stories</Text>
             <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>

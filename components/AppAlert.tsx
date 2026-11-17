@@ -7,9 +7,9 @@ import {
   StyleSheet,
   Dimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { type StatusTone } from '@/constants/Colors';
+import { useTheme } from '@/hooks/useTheme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -19,14 +19,39 @@ export interface AppAlertButton {
   style?: 'default' | 'cancel' | 'destructive';
 }
 
+/** Visual intent of an alert. Controls the icon and accent colour. */
+export type AlertTone = 'success' | 'error' | 'warning' | 'info';
+
+const TONE_TO_STATUS: Record<AlertTone, StatusTone> = {
+  success: 'success',
+  error: 'danger',
+  warning: 'warning',
+  info: 'info',
+};
+
+const TONE_ICONS: Record<AlertTone, IconName> = {
+  success: 'checkmark-circle',
+  error: 'alert-circle',
+  warning: 'warning',
+  info: 'information-circle',
+};
+
+export interface AlertOptions {
+  icon?: IconName;
+  iconColor?: string;
+  tone?: AlertTone;
+}
+
 interface AppAlertProps {
   visible: boolean;
   title: string;
   message?: string;
   buttons?: AppAlertButton[];
   onDismiss?: () => void;
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: IconName;
   iconColor?: string;
+  /** Preset icon + accent derived from the theme's status colours. */
+  tone?: AlertTone;
 }
 
 export const AppAlert = ({
@@ -37,10 +62,14 @@ export const AppAlert = ({
   onDismiss,
   icon,
   iconColor,
+  tone,
 }: AppAlertProps) => {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
+
+  const toneStatus = tone ? colors.status[TONE_TO_STATUS[tone]] : undefined;
+  const resolvedIcon = icon ?? (tone ? TONE_ICONS[tone] : undefined);
+  const resolvedIconColor = iconColor ?? toneStatus?.color ?? colors.primary;
+  const iconBackground = toneStatus?.bg ?? colors.primaryLight;
 
   const handleButton = (btn: AppAlertButton) => {
     onDismiss?.();
@@ -67,13 +96,9 @@ export const AppAlert = ({
           ]}
         >
           {/* Icon */}
-          {icon && (
-            <View style={[styles.iconWrap, { backgroundColor: colors.primaryLight }]}>
-              <Ionicons
-                name={icon}
-                size={28}
-                color={iconColor ?? colors.primary}
-              />
+          {resolvedIcon && (
+            <View style={[styles.iconWrap, { backgroundColor: iconBackground }]}>
+              <Icon name={resolvedIcon} size={28} color={resolvedIconColor} />
             </View>
           )}
 
@@ -103,7 +128,7 @@ export const AppAlert = ({
                       styles.button,
                       buttons.length <= 2 && { flex: 1 },
                       buttons.length > 2 && styles.buttonFull,
-                      isDestructive && { backgroundColor: 'rgba(239,68,68,0.1)' },
+                      isDestructive && { backgroundColor: colors.status.danger.bg },
                       !isDestructive && !isCancel && index === buttons.length - 1 && {
                         backgroundColor: colors.primary,
                       },
@@ -114,10 +139,10 @@ export const AppAlert = ({
                     <Text
                       style={[
                         styles.buttonText,
-                        isDestructive && { color: '#EF4444' },
+                        isDestructive && { color: colors.status.danger.color },
                         isCancel && { color: colors.textSecondary },
                         !isDestructive && !isCancel && index === buttons.length - 1 && {
-                          color: '#FFFFFF',
+                          color: colors.onPrimary,
                           fontWeight: '700',
                         },
                         !isDestructive && !isCancel && index !== buttons.length - 1 && {
@@ -149,8 +174,9 @@ interface AlertState {
   title: string;
   message?: string;
   buttons?: AppAlertButton[];
-  icon?: keyof typeof Ionicons.glyphMap;
+  icon?: IconName;
   iconColor?: string;
+  tone?: AlertTone;
 }
 
 const DEFAULT_STATE: AlertState = {
@@ -158,12 +184,41 @@ const DEFAULT_STATE: AlertState = {
   title: '',
 };
 
+export interface AlertApi {
+  (
+    title: string,
+    message?: string,
+    buttons?: AppAlertButton[],
+    opts?: AlertOptions
+  ): void;
+  /** Green check + success accent. */
+  success: (title: string, message?: string, buttons?: AppAlertButton[]) => void;
+  /** Red alert + danger accent. */
+  error: (title: string, message?: string, buttons?: AppAlertButton[]) => void;
+  /** Amber alert + warning accent. */
+  warning: (title: string, message?: string, buttons?: AppAlertButton[]) => void;
+  /** Blue info + info accent. */
+  info: (title: string, message?: string, buttons?: AppAlertButton[]) => void;
+}
+
 /**
  * useAppAlert — drop-in replacement for Alert.alert()
  *
  * Usage:
  *   const { alert, AlertComponent } = useAppAlert();
- *   alert('Title', 'Message', [{ text: 'OK' }]);
+ *
+ *   // presets (no icon/colour arguments needed)
+ *   alert.error('Upload failed', 'Please try again.');
+ *   alert.success('Saved', 'Your changes are live.');
+ *   alert.warning('Permission needed', 'Allow photo access to continue.');
+ *   alert.info('Heads up', 'This is a demo story.');
+ *
+ *   // full control
+ *   alert('Delete post?', 'This cannot be undone.', [
+ *     { text: 'Cancel', style: 'cancel' },
+ *     { text: 'Delete', style: 'destructive', onPress: remove },
+ *   ], { tone: 'warning' });
+ *
  *   ...
  *   return <>{AlertComponent}</>;
  */
@@ -174,12 +229,12 @@ export function useAppAlert() {
     setState((s) => ({ ...s, visible: false }));
   }, []);
 
-  const alert = React.useCallback(
-    (
+  const alert = React.useMemo<AlertApi>(() => {
+    const show = (
       title: string,
       message?: string,
       buttons?: AppAlertButton[],
-      opts?: { icon?: keyof typeof Ionicons.glyphMap; iconColor?: string }
+      opts?: AlertOptions
     ) => {
       setState({
         visible: true,
@@ -188,10 +243,24 @@ export function useAppAlert() {
         buttons,
         icon: opts?.icon,
         iconColor: opts?.iconColor,
+        tone: opts?.tone,
       });
-    },
-    []
-  );
+    };
+
+    const api = ((
+      title: string,
+      message?: string,
+      buttons?: AppAlertButton[],
+      opts?: AlertOptions
+    ) => show(title, message, buttons, opts)) as AlertApi;
+
+    api.success = (title, message, buttons) => show(title, message, buttons, { tone: 'success' });
+    api.error = (title, message, buttons) => show(title, message, buttons, { tone: 'error' });
+    api.warning = (title, message, buttons) => show(title, message, buttons, { tone: 'warning' });
+    api.info = (title, message, buttons) => show(title, message, buttons, { tone: 'info' });
+
+    return api;
+  }, []);
 
   const AlertComponent = (
     <AppAlert
@@ -202,6 +271,7 @@ export function useAppAlert() {
       onDismiss={dismiss}
       icon={state.icon}
       iconColor={state.iconColor}
+      tone={state.tone}
     />
   );
 

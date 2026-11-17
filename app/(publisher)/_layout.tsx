@@ -1,10 +1,8 @@
 import { Stack } from 'expo-router';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
-import { Colors } from '@/constants/Colors';
+import { useTheme } from '@/hooks/useTheme';
 
 export default function PublisherLayout() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
 
   return (
     <Stack

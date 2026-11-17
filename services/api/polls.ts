@@ -7,6 +7,7 @@ export interface PollOption {
   id?: number;
   text: string;
   votes: number;
+  percentage?: number;
 }
 
 export interface PollItem {
@@ -19,9 +20,14 @@ export interface PollItem {
   total_votes: number;
   category?: string;
   created_at?: string;
-  expires_at?: string;
+  expires_at?: string | null;
   state_id?: number | null;
   district_id?: number | null;
+  /** True when the current user already voted (no chosen option id is sent yet). */
+  has_voted?: boolean;
+  is_active?: boolean;
+  time_ago?: string;
+  source?: string;
 }
 
 export interface VotePayload {
@@ -57,6 +63,7 @@ export function normalizePoll(raw: any, index = 0): PollItem | null {
 
   const options: string[] = [];
   const optionVotes: number[] = [];
+  const optionPercentages: number[] = [];
 
   rawOptions.forEach((option) => {
     if (option == null) return;
@@ -64,6 +71,7 @@ export function normalizePoll(raw: any, index = 0): PollItem | null {
     if (typeof option === 'string' || typeof option === 'number') {
       options.push(String(option));
       optionVotes.push(0);
+      optionPercentages.push(NaN);
       return;
     }
 
@@ -73,13 +81,33 @@ export function normalizePoll(raw: any, index = 0): PollItem | null {
     optionVotes.push(
       toCount(option.votes ?? option.votes_count ?? option.votesCount ?? 0)
     );
+    const percent = Number(
+      option.percentage ?? option.percent ?? option.vote_percentage
+    );
+    optionPercentages.push(Number.isFinite(percent) ? percent : NaN);
   });
 
   const explicitVotes = Array.isArray(raw.votes)
     ? raw.votes.map(toCount)
     : [];
+  const reportedTotal = toCount(raw.total_votes ?? raw.totalVotes ?? 0);
+
+  // Some feed payloads send only per-option `percentage` + `total_votes`.
+  // Rebuild counts so the results bars still render correctly.
+  const hasPercentages =
+    reportedTotal > 0 && optionPercentages.some((p) => Number.isFinite(p) && p > 0);
+  const derivedVotes = hasPercentages
+    ? optionPercentages.map((p) =>
+        Math.round(((Number.isFinite(p) ? p : 0) * reportedTotal) / 100)
+      )
+    : optionVotes;
+
   const votes =
-    explicitVotes.length === options.length ? explicitVotes : optionVotes;
+    explicitVotes.length === options.length
+      ? explicitVotes
+      : optionVotes.some((count) => count > 0)
+        ? optionVotes
+        : derivedVotes;
   const summedVotes = votes.reduce((sum: number, count: number) => sum + count, 0);
 
   return {
@@ -90,7 +118,7 @@ export function normalizePoll(raw: any, index = 0): PollItem | null {
     question_te: raw.question_te,
     options,
     votes,
-    total_votes: toCount(raw.total_votes ?? raw.totalVotes ?? summedVotes),
+    total_votes: reportedTotal || summedVotes,
   };
 }
 

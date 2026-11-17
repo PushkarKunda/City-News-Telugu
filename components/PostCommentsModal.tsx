@@ -11,10 +11,9 @@ import {
   Platform,
   ActivityIndicator,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { usePostComments, useAddPostComment } from '@/hooks/usePosts';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { formatTimeAgo } from '@/utils/formatters';
 import { useAppAlert } from '@/components/AppAlert';
 import InitialsAvatar from '@/components/InitialsAvatar';
@@ -64,9 +63,7 @@ const PostCommentItem = React.memo(({ item, colors }: any) => {
 PostCommentItem.displayName = 'PostCommentItem';
 
 export const PostCommentsModal = ({ visible, onClose, postUid, onCommentAdded }: PostCommentsModalProps) => {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const { alert, AlertComponent } = useAppAlert();
 
   const [commentText, setCommentText] = useState('');
@@ -92,7 +89,7 @@ export const PostCommentsModal = ({ visible, onClose, postUid, onCommentAdded }:
           onCommentAdded?.(targetUid);
         },
         onError: (error: any) => {
-          alert('Error', 'Failed to post comment. ' + (error?.message || 'Please try again.'), [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+          alert.error('Error', 'Failed to post comment. ' + (error?.message || 'Please try again.'));
         },
       }
     );
@@ -130,13 +127,13 @@ export const PostCommentsModal = ({ visible, onClose, postUid, onCommentAdded }:
           {/* Header */}
           <View style={[styles.header, { borderBottomColor: colors.divider }]}>
             <View style={styles.headerTitleRow}>
-              <Ionicons name="chatbubbles" size={18} color={colors.primary} style={{ marginRight: 8 }} />
+              <Icon name="chatbubbles" size={18} color={colors.primary} style={{ marginRight: 8 }} />
               <Text style={[styles.headerTitle, { color: colors.text }]}>
                 Comments ({comments.length})
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close" size={22} color={colors.textSecondary} />
+              <Icon name="close" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -157,7 +154,7 @@ export const PostCommentsModal = ({ visible, onClose, postUid, onCommentAdded }:
               removeClippedSubviews={Platform.OS === 'android'}
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
-                  <Ionicons name="chatbubbles-outline" size={48} color={colors.textTertiary} />
+                  <Icon name="chatbubbles-outline" size={48} color={colors.textTertiary} />
                   <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
                     No comments yet. Be the first to comment!
                   </Text>
@@ -202,7 +199,7 @@ export const PostCommentsModal = ({ visible, onClose, postUid, onCommentAdded }:
               {isAdding ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Ionicons name="send" size={17} color="#FFFFFF" />
+                <Icon name="send" size={17} color="#FFFFFF" />
               )}
             </TouchableOpacity>
           </View>

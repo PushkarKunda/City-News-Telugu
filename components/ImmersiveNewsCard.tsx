@@ -6,25 +6,25 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   Pressable,
-  Share,
   Animated,
   Platform,
   useWindowDimensions,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { useRouter } from 'expo-router';
+import { haptics } from '@/utils/haptics';
 import * as WebBrowser from 'expo-web-browser';
 import { Image } from 'expo-image';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppAlert } from '@/components/AppAlert';
+import { ShareSheet } from '@/components/ShareSheet';
 import {
   NewsArticle,
   FeedItem,
 } from '@/services/api/news';
 import { Advertisement, SponsoredPost } from '@/services/api/content';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import {
   useLike,
   useUnlike,
@@ -41,7 +41,14 @@ import { useCommentCountStore } from '@/store/commentCountStore';
 import { useRelativeTime } from '@/hooks/useRelativeTime';
 import { PollCard } from './PollCard';
 import { SwipeHint } from './SwipeHint';
+import BrandWatermark from './BrandWatermark';
 import { TELUGU_FONT_STACK } from '@/constants/Typography';
+import { buildShareUrl, type SharePlatform } from '@/utils/share';
+import {
+  articleFromNews,
+  useReadingLibraryStore,
+} from '@/store/readingLibraryStore';
+import { isValidWebUrl } from '@/utils/validators';
 import {
   resolveArticleImageUrl,
   resolveAdImageUrl,
@@ -63,35 +70,9 @@ interface ImmersiveFeedCardProps {
   isBookmarked?: boolean;
   isActive?: boolean;
   onOpenComments?: (uid: string) => void;
+  onOpenArticle?: (uid: string, type: 'news' | 'post') => void;
   onToggleUI?: () => void;
 }
-
-// ═══════════════════════════════════════════════════════════════════════════
-// WATERMARK
-// ═══════════════════════════════════════════════════════════════════════════
-
-const Watermark = React.memo(() => {
-  const { width: screenWidth } = useWindowDimensions();
-  const logoSize = Math.min(Math.max(screenWidth * 0.08, 28), 36);
-
-  return (
-    <View
-      pointerEvents="none"
-      accessible={false}
-      style={styles.watermark}
-    >
-      <Image
-        source={require('../assets/android-icon-monochrome.png')}
-        style={{ width: logoSize, height: logoSize }}
-        contentFit="contain"
-        cachePolicy="memory-disk"
-        accessible={false}
-      />
-    </View>
-  );
-});
-
-Watermark.displayName = 'Watermark';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // AD CARD
@@ -164,7 +145,7 @@ const AdCard = React.memo(
             activeOpacity={0.85}
           >
             <Text style={styles.adCtaText}>{item.cta_text}</Text>
-            <Ionicons name="arrow-forward" size={14} color="#fff" />
+            <Icon name="arrow-forward" size={14} color="#fff" />
           </TouchableOpacity>
         </LinearGradient>
       </TouchableOpacity>
@@ -254,7 +235,7 @@ const SponsoredCard = React.memo(
               ? item.original_image_url : CURATED_FALLBACK_IMAGES.sponsored_fallback)}
           />
           <View style={styles.sponsoredBadge}>
-            <MaterialIcons name="campaign" size={12} color="#fff" />
+            <Icon name="campaign" size={12} color="#fff" />
             <Text style={styles.sponsoredBadgeText}>Sponsored</Text>
           </View>
         </TouchableOpacity>
@@ -297,7 +278,7 @@ const SponsoredCard = React.memo(
             activeOpacity={0.85}
           >
             <Text style={styles.sponsoredCtaText}>{item.cta_text}</Text>
-            <Ionicons name="open-outline" size={16} color="#fff" />
+            <Icon name="open-outline" size={16} color="#fff" />
           </TouchableOpacity>
         </View>
       </Pressable>
@@ -322,6 +303,7 @@ const NewsCard = React.memo(
     isDark,
     commentCount: propCommentCount,
     onOpenComments,
+    onOpenArticle,
     onToggleUI,
   }: {
     item: NewsArticle;
@@ -333,6 +315,7 @@ const NewsCard = React.memo(
     isDark: boolean;
     commentCount?: number;
     onOpenComments?: (uid: string) => void;
+    onOpenArticle?: (uid: string, type: 'news' | 'post') => void;
     onToggleUI?: () => void;
   }) => {
     const { AlertComponent } = useAppAlert();
@@ -354,7 +337,15 @@ const NewsCard = React.memo(
       }))
     );
 
-    const contentUid = item.news_uid || (item as any).post_uid || (item as any).id;
+    const router = useRouter();
+    const contentUid = item.news_uid || (item as any).post_uid || (item as any).id || (item as any).uid;
+    const hasWebPage = isValidWebUrl(item.source_url);
+    const [isShareOpen, setIsShareOpen] = useState(false);
+    // Measured heights let the summary use every line that fits between the
+    // headline and the footer (where the published time is shown) instead of
+    // stopping at a fixed 4-line clamp.
+    const [textBlockHeight, setTextBlockHeight] = useState(0);
+    const [headlineBlockHeight, setHeadlineBlockHeight] = useState(0);
 
     const { mutate: like } = useLike();
     const { mutate: unlike } = useUnlike();
@@ -376,11 +367,22 @@ const NewsCard = React.memo(
     const [, setLikeCount] = React.useState(item.likes ?? 0);
     const likeRequestRef = React.useRef(false);
 
+    const serverViews = Number(
+      (item as any).views_count ??
+      (item as any).view_count ??
+      item.engagement?.views ??
+      item.engagement?.total_views ??
+      item.views ??
+      0
+    ) || 0;
+    const [viewCount, setViewCount] = React.useState(serverViews);
+
     React.useEffect(() => {
       if (likeRequestRef.current) return;
       setLiked(serverLiked);
       setLikeCount(item.likes ?? 0);
-    }, [serverLiked, item.likes, contentUid]);
+      setViewCount(serverViews);
+    }, [serverLiked, item.likes, serverViews, contentUid]);
 
     // Micro-animation spring values
     const likeScale = useRef(new Animated.Value(1)).current;
@@ -399,6 +401,7 @@ const NewsCard = React.memo(
       // Record view only when the card is actively in view (lazy view recording)
       if (isActive && contentUid && itemType === 'news' && !hasRecordedViewRef.current) {
         hasRecordedViewRef.current = true;
+        setViewCount((prev) => prev + 1);
         recordView(contentUid);
       }
     }, [isActive, contentUid, itemType, recordView]);
@@ -407,9 +410,7 @@ const NewsCard = React.memo(
       if (!contentUid) return;
       if (likeRequestRef.current) return;
       likeRequestRef.current = true;
-      if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      }
+      haptics.press();
       const nextLiked = !liked;
       setLiked(nextLiked);
       setLikeCount((c) => (nextLiked ? c + 1 : Math.max(0, c - 1)));
@@ -449,9 +450,7 @@ const NewsCard = React.memo(
 
     const handleToggleBookmark = () => {
       if (!contentUid) return;
-      if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      }
+      haptics.tap();
       triggerSpring(bookmarkScale, 1.35);
       if (isBookmarked) {
         removeBookmark({ contentUid, contentType: itemType });
@@ -460,29 +459,21 @@ const NewsCard = React.memo(
       }
     };
 
-    const handleShare = async () => {
-      try {
-        if (contentUid) {
-          if (itemType === 'post') {
-            sharePostMutation({ postUid: contentUid, platform: 'native' });
-          } else {
-            recordShare({ newsUid: contentUid, platform: 'general' });
-          }
-        }
-        const newsLink = item.source_url || (contentUid ? `https://citynewstelugu.com/news/${contentUid}` : '');
-        const shareMsg = [
-          displayTitle,
-          displaySummary,
-          newsLink,
-          'Shared via City News Telugu',
-        ].filter(Boolean).join('\n\n');
+    const handleShareOpen = () => {
+      if (!contentUid) return;
+      setIsShareOpen(true);
+    };
 
-        await Share.share({
-          message: shareMsg,
-          title: displayTitle,
-          url: newsLink || undefined,
-        });
-      } catch { }
+    const handleShared = (platform: SharePlatform) => {
+      if (!contentUid) return;
+      // "general" keeps existing analytics dashboards working for the system
+      // share sheet; the new destinations are reported by name.
+      const analyticsPlatform = platform === 'native' ? 'general' : platform;
+      if (itemType === 'post') {
+        sharePostMutation({ postUid: contentUid, platform: analyticsPlatform });
+      } else {
+        recordShare({ newsUid: contentUid, platform: analyticsPlatform });
+      }
     };
 
     const categoryName = item.category_names?.[0] || (itemType === 'post' ? 'Community' : 'News');
@@ -542,14 +533,19 @@ const NewsCard = React.memo(
       bodyLineHeight,
       Math.round(adjustedBodySize * (isUnder360 ? 1.5 : 1.55))
     );
-    const summaryLines = isShortScreen
-      ? (fontSizeLevel === 'xlarge' ? 3 : 4)
-      : (fontSizeLevel === 'xlarge' ? 3 : (fontSizeLevel === 'large' ? 4 : 5));
+    const summaryLines = (() => {
+      const fitted =
+        textBlockHeight > 0 && headlineBlockHeight > 0
+          ? Math.floor((textBlockHeight - headlineBlockHeight - 6) / adjustedBodyLineHeight)
+          : 0;
+      if (fitted >= 2) return Math.min(fitted, 24);
+      return isShortScreen
+        ? (fontSizeLevel === 'xlarge' ? 4 : 5)
+        : (fontSizeLevel === 'xlarge' ? 5 : fontSizeLevel === 'small' ? 7 : 6);
+    })();
 
     // View count formatting: compact numbers (63K, 1.2M) under 360px or > 5 digits. Add "views" only if there is room.
-    const rawViews = item.engagement?.total_views ?? item.views ?? 0;
-    const numViews = typeof rawViews === 'number' ? rawViews : parseInt(String(rawViews).replace(/,/g, ''), 10) || 0;
-    const hasViews = numViews > 0;
+    const hasViews = itemType === 'news' || viewCount > 0;
     const formatViewsCount = (count: number, isSmall: boolean): string => {
       let countStr: string;
       if (count >= 1000000) {
@@ -564,10 +560,11 @@ const NewsCard = React.memo(
         countStr = count.toLocaleString();
       }
 
-      // Add the "views" word only if there is room (screen >= 360px)
-      return isSmall ? countStr : `${countStr} views`;
+      // Add the "view" / "views" word only if there is room (screen >= 360px)
+      const label = count === 1 ? 'view' : 'views';
+      return isSmall ? countStr : `${countStr} ${label}`;
     };
-    const formattedViews = formatViewsCount(numViews, isUnder360);
+    const formattedViews = formatViewsCount(viewCount, isUnder360);
 
     // Relative time and date label placed directly above the bookmark button
     // Calculated strictly from the article's published timestamp (published_at, pubDate, created_at, etc.)
@@ -618,19 +615,44 @@ const NewsCard = React.memo(
     const actionBg = isDark ? 'rgba(24, 23, 54, 0.88)' : '#E5EEFF';
     const actionBorder = isDark ? { borderWidth: 1, borderColor: colors.border } : {};
 
-    // Source link: show if there's a source URL or at least a source name (use Google search as fallback)
-    const hasSource = Boolean(item.source_url || item.source_name || item.source);
-    const handleOpenSource = () => {
-      if (item.source_url) {
-        WebBrowser.openBrowserAsync(item.source_url, {
-          presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
+    // "Read More" button handler:
+    // • If the news contains a valid external web page URL -> open inside the in-app Web Reader (/webview)
+    // • If the news does NOT contain a web page (or is a community post) -> show the full news story in the app (/news/[id])
+    const handleOpenArticle = () => {
+      haptics.select();
+
+      // Record in local reading library so the article is remembered in Reading History
+      try {
+        useReadingLibraryStore.getState().recordRead(articleFromNews(item, itemType));
+      } catch {
+        // non-blocking
+      }
+
+      // Edge case 1: Valid web page URL present -> open directly in the in-app Web Reader
+      if (hasWebPage && item.source_url) {
+        router.push({
+          pathname: '/webview',
+          params: {
+            url: item.source_url.trim(),
+            title: displayTitle,
+            source: item.source_name || item.source || '',
+            articleId: contentUid ? String(contentUid) : '',
+            articleType: itemType,
+          },
+        });
+        return;
+      }
+
+      // Edge case 2: News does NOT contain a web page -> show full news in the app
+      if (contentUid && onOpenArticle) {
+        onOpenArticle(String(contentUid), itemType);
+      } else if (contentUid) {
+        router.push({
+          pathname: itemType === 'post' ? '/posts/[id]' : '/news/[id]',
+          params: { id: String(contentUid), type: itemType },
         });
       } else {
-        // Fallback: search Google for source + title
-        const query = encodeURIComponent(`${item.source_name || item.source || ''} ${displayTitle}`);
-        WebBrowser.openBrowserAsync(`https://www.google.com/search?q=${query}`, {
-          presentationStyle: WebBrowser.WebBrowserPresentationStyle.FULL_SCREEN,
-        });
+        onToggleUI?.();
       }
     };
 
@@ -699,7 +721,9 @@ const NewsCard = React.memo(
               }}
             />
 
-            {Boolean(imgSrc) && !isFallbackImage && <Watermark />}
+            {Boolean(imgSrc) && !isFallbackImage && (
+              <BrandWatermark corner="bottom-left" size={84} style={{ bottom: 10, left: 12 }} />
+            )}
 
             {/* Aa Font Size Control button */}
             <TouchableOpacity
@@ -711,7 +735,7 @@ const NewsCard = React.memo(
                 },
               ]}
               onPress={() => {
-                if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                haptics.tap();
                 openModal();
               }}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -722,10 +746,10 @@ const NewsCard = React.memo(
               <Text
                 style={[
                   styles.fontToggleText,
-                  { color: fontSizeLevel !== 'medium' ? colors.primary : colors.text },
+                  { color: fontSizeLevel !== 'large' ? colors.primary : colors.text },
                 ]}
               >
-                {fontSizeLevel === 'small' ? 'A-' : fontSizeLevel === 'large' ? 'A+' : fontSizeLevel === 'xlarge' ? 'XL' : 'Aa'}
+                {fontSizeLevel === 'small' ? 'A-' : fontSizeLevel === 'medium' ? 'A' : fontSizeLevel === 'xlarge' ? 'XL' : 'Aa'}
               </Text>
             </TouchableOpacity>
 
@@ -758,30 +782,27 @@ const NewsCard = React.memo(
         >
           {/* Middle Text Area: flex: 1, minHeight: 0, overflow: hidden */}
           <TouchableWithoutFeedback onPress={onToggleUI}>
-            <View style={styles.textWrapper}>
-              <TouchableOpacity
-                onPress={hasSource ? handleOpenSource : onToggleUI}
-                activeOpacity={hasSource ? 0.75 : 1}
-                accessibilityRole={hasSource ? 'link' : undefined}
-                accessibilityLabel={displayTitle}
+            <View
+              style={styles.textWrapper}
+              onLayout={(event) => setTextBlockHeight(event.nativeEvent.layout.height)}
+            >
+              <Text
+                style={[
+                  styles.headline,
+                  {
+                    color: colors.text,
+                    fontSize: adjustedHeadlineSize,
+                    lineHeight: adjustedHeadlineLineHeight,
+                    marginBottom: isShortScreen ? 4 : 5,
+                  },
+                ]}
+                numberOfLines={headlineLines}
+                ellipsizeMode="tail"
+                maxFontSizeMultiplier={1.25}
+                onLayout={(event) => setHeadlineBlockHeight(event.nativeEvent.layout.height)}
               >
-                <Text
-                  style={[
-                    styles.headline,
-                    {
-                      color: colors.text,
-                      fontSize: adjustedHeadlineSize,
-                      lineHeight: adjustedHeadlineLineHeight,
-                      marginBottom: isShortScreen ? 4 : 5,
-                    },
-                  ]}
-                  numberOfLines={headlineLines}
-                  ellipsizeMode="tail"
-                  maxFontSizeMultiplier={1.25}
-                >
-                  {displayTitle}
-                </Text>
-              </TouchableOpacity>
+                {displayTitle}
+              </Text>
               <Text
                 style={[
                   styles.summaryText,
@@ -807,9 +828,53 @@ const NewsCard = React.memo(
 
           {/* Footer pinned at bottom */}
           <View style={styles.footerWrapper}>
-            {/* Time label row: small 2m ago text placed directly above the bookmark button, right-aligned */}
-            {Boolean(timeLabelContent) && (
-              <View style={styles.timeLabelRow}>
+            {/* Time label & Read More row directly above action buttons */}
+            <View
+              style={[
+                styles.timeLabelRow,
+                { justifyContent: contentUid || hasWebPage ? 'space-between' : 'flex-end' },
+              ]}
+            >
+              {(Boolean(contentUid) || hasWebPage) && (
+                <TouchableOpacity
+                  style={[
+                    styles.readMoreBtn,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(99, 102, 241, 0.16)'
+                        : 'rgba(79, 70, 229, 0.08)',
+                      borderColor: isDark
+                        ? 'rgba(99, 102, 241, 0.35)'
+                        : 'rgba(79, 70, 229, 0.22)',
+                    },
+                  ]}
+                  onPress={handleOpenArticle}
+                  activeOpacity={0.7}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={hasWebPage ? 'Read story on website' : 'Read full news'}
+                >
+                  <Text
+                    style={[
+                      styles.readMoreText,
+                      {
+                        color: colors.primary,
+                        fontSize: isUnder360 ? 11 : 12,
+                      },
+                    ]}
+                  >
+                    Read More
+                  </Text>
+                  <Icon
+                    name={hasWebPage ? 'open-outline' : 'chevron-forward'}
+                    size={isUnder360 ? 12 : 13}
+                    color={colors.primary}
+                    style={styles.readMoreIcon}
+                  />
+                </TouchableOpacity>
+              )}
+
+              {Boolean(timeLabelContent) && (
                 <Text
                   style={[
                     styles.timeLabelText,
@@ -824,8 +889,8 @@ const NewsCard = React.memo(
                 >
                   {timeLabelContent}
                 </Text>
-              </View>
-            )}
+              )}
+            </View>
 
             {/* Single thin divider line between date label and action row */}
             <View
@@ -849,7 +914,7 @@ const NewsCard = React.memo(
               {/* Left: small eye icon (16px, muted) + view count plain text */}
               {hasViews && (
                 <View style={styles.viewsContainer}>
-                  <Ionicons
+                  <Icon
                     name="eye-outline"
                     size={16}
                     color={colors.textTertiary}
@@ -900,7 +965,7 @@ const NewsCard = React.memo(
                         actionBorder,
                       ]}
                     >
-                      <Ionicons
+                      <Icon
                         name="chatbubble-outline"
                         size={iconSize}
                         color={actionIconColor}
@@ -948,7 +1013,7 @@ const NewsCard = React.memo(
                           actionBorder,
                         ]}
                       >
-                        <Ionicons
+                        <Icon
                           name={liked ? 'heart' : 'heart-outline'}
                           size={iconSize}
                           color={liked ? '#EF4444' : actionIconColor}
@@ -960,7 +1025,7 @@ const NewsCard = React.memo(
                   {/* General Share */}
                   <TouchableOpacity
                     style={styles.actionBtnWrapper}
-                    onPress={handleShare}
+                    onPress={handleShareOpen}
                     activeOpacity={0.7}
                     hitSlop={hitSlopValue}
                     accessibilityLabel="Share"
@@ -978,7 +1043,7 @@ const NewsCard = React.memo(
                         actionBorder,
                       ]}
                     >
-                      <Ionicons
+                      <Icon
                         name="share-social-outline"
                         size={iconSize}
                         color={actionIconColor}
@@ -1010,7 +1075,7 @@ const NewsCard = React.memo(
                           actionBorder,
                         ]}
                       >
-                        <Ionicons
+                        <Icon
                           name={isBookmarked ? 'bookmark' : 'bookmark-outline'}
                           size={iconSize}
                           color={isBookmarked ? '#FFAC33' : actionIconColor}
@@ -1023,6 +1088,21 @@ const NewsCard = React.memo(
             </View>
           </View>
           {AlertComponent}
+          <ShareSheet
+            visible={isShareOpen}
+            onClose={() => setIsShareOpen(false)}
+            title={displayTitle}
+            summary={displaySummary}
+            url={item.source_url || buildShareUrl(itemType, String(contentUid))}
+            imageUrl={
+              typeof imgSrc === 'string' && !isInvalidOrMockImageUrl(imgSrc) ? imgSrc : undefined
+            }
+            category={categoryName}
+            source={item.source}
+            publishedAt={item.created_at}
+            shareCount={Number(item.engagement?.total_shares ?? item.shares ?? 0)}
+            onShared={handleShared}
+          />
       </Pressable>
     );
   },
@@ -1032,6 +1112,7 @@ const NewsCard = React.memo(
     prev.isActive === next.isActive &&
     prev.isDark === next.isDark &&
     prev.onToggleUI === next.onToggleUI &&
+    prev.onOpenArticle === next.onOpenArticle &&
     prev.commentCount === next.commentCount &&
     (prev.item.news_uid || (prev.item as any).post_uid || (prev.item as any).id) ===
       (next.item.news_uid || (next.item as any).post_uid || (next.item as any).id)
@@ -1051,11 +1132,10 @@ export const ImmersiveFeedCard = React.memo(
     isBookmarked: explicitIsBookmarked,
     isActive = false,
     onOpenComments,
+    onOpenArticle,
     onToggleUI,
   }: ImmersiveFeedCardProps) => {
-    const colorScheme = useAppColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
+    const { colors, isDark } = useTheme();
 
     // Hooks must run unconditionally (before any early return) — see rules-of-hooks.
     const rawItemData = item.data as Partial<NewsArticle> & Record<string, any>;
@@ -1114,6 +1194,7 @@ export const ImmersiveFeedCard = React.memo(
         isDark={isDark}
         commentCount={cardCommentCount}
         onOpenComments={onOpenComments}
+        onOpenArticle={onOpenArticle}
         onToggleUI={onToggleUI}
       />
     );
@@ -1124,6 +1205,7 @@ export const ImmersiveFeedCard = React.memo(
     if (prev.isActive !== next.isActive) return false;
     if (prev.isBookmarked !== next.isBookmarked) return false;
     if (prev.bookmarkedNewsUids !== next.bookmarkedNewsUids) return false;
+    if (prev.onOpenArticle !== next.onOpenArticle) return false;
     if (prev.onToggleUI !== next.onToggleUI) return false;
     const prevUid =
       (prev.item.data as any)?.news_uid ||
@@ -1261,12 +1343,6 @@ const styles = StyleSheet.create({
   },
 
   // ── News ────────────────────────────────────────────────────────────────
-  watermark: {
-    position: 'absolute',
-    bottom: 12,
-    left: 12,
-    opacity: 0.35,
-  },
   fontToggleBtn: {
     position: 'absolute',
     bottom: 10,
@@ -1353,9 +1429,9 @@ const styles = StyleSheet.create({
   },
   timeLabelRow: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
     alignItems: 'center',
     width: '100%',
+    minHeight: 24,
   },
   timeLabelText: {
     fontSize: 12,
@@ -1366,6 +1442,21 @@ const styles = StyleSheet.create({
           whiteSpace: 'nowrap' as any,
         }
       : {}),
+  },
+  readMoreBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  readMoreText: {
+    fontFamily: 'Poppins_600SemiBold',
+    fontWeight: '600',
+  },
+  readMoreIcon: {
+    marginLeft: 2,
   },
   actionRow: {
     flexDirection: 'row',

@@ -6,18 +6,15 @@ import {
 import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { Icon } from '@/components/ui/icons';
+import { useTheme } from '@/hooks/useTheme';
 import { useAuthStore } from '@/store/authStore';
 import { useAppAlert } from '@/components/AppAlert';
 import { getUserFacingError } from '@/services/api/client';
 
 export default function SetupFeedScreen() {
   const router = useRouter();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
 
   const { alert, AlertComponent } = useAppAlert();
   const completeOnboarding = useAuthStore((state) => state.completeOnboarding);
@@ -96,7 +93,7 @@ export default function SetupFeedScreen() {
             backgroundColor: isDark ? 'rgba(70,72,212,0.12)' : 'rgba(70,72,212,0.08)',
             transform: [{ scale: pulseAnim }],
           }]}>
-            <Ionicons name="newspaper-outline" size={80} color={colors.primary} />
+            <Icon name="newspaper-outline" size={80} color={colors.primary} />
           </Animated.View>
 
           <Text style={[styles.mainTitle, { color: colors.text }]}>Setting up your feed</Text>
@@ -109,7 +106,7 @@ export default function SetupFeedScreen() {
             {/* Language */}
             <View style={[styles.setupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={[styles.cardIconContainer, { backgroundColor: isDark ? 'rgba(70,72,212,0.12)' : 'rgba(70,72,212,0.08)' }]}>
-                <Ionicons name="language-outline" size={24} color={colors.primary} />
+                <Icon name="language-outline" size={24} color={colors.primary} />
               </View>
               <View style={styles.cardContent}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>Language</Text>
@@ -117,13 +114,13 @@ export default function SetupFeedScreen() {
                   {userLanguage || 'English'}
                 </Text>
               </View>
-              <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+              <Icon name="checkmark-circle" size={24} color="#10B981" />
             </View>
 
             {/* Location */}
             <View style={[styles.setupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={[styles.cardIconContainer, { backgroundColor: isDark ? 'rgba(0,106,97,0.12)' : 'rgba(0,106,97,0.08)' }]}>
-                <Ionicons name="location-outline" size={24} color="#006A61" />
+                <Icon name="location-outline" size={24} color="#006A61" />
               </View>
               <View style={styles.cardContent}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>Location</Text>
@@ -131,13 +128,13 @@ export default function SetupFeedScreen() {
                   {[userDistrict, userState].filter(Boolean).join(', ') || 'Not set'}
                 </Text>
               </View>
-              <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+              <Icon name="checkmark-circle" size={24} color="#10B981" />
             </View>
 
             {/* Interests */}
             <View style={[styles.setupCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <View style={[styles.cardIconContainer, { backgroundColor: isDark ? 'rgba(225,29,72,0.12)' : 'rgba(225,29,72,0.08)' }]}>
-                <Ionicons name="heart-outline" size={24} color="#E11D48" />
+                <Icon name="heart-outline" size={24} color="#E11D48" />
               </View>
               <View style={styles.cardContent}>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>Interests</Text>
@@ -147,7 +144,7 @@ export default function SetupFeedScreen() {
                     : 'Not set'}
                 </Text>
               </View>
-              <Ionicons name="checkmark-circle" size={24} color="#10B981" />
+              <Icon name="checkmark-circle" size={24} color="#10B981" />
             </View>
           </View>
 
@@ -166,7 +163,7 @@ export default function SetupFeedScreen() {
             backgroundColor: isDark ? 'rgba(70,72,212,0.08)' : 'rgba(70,72,212,0.05)',
             borderColor: isDark ? 'rgba(70,72,212,0.2)' : 'rgba(70,72,212,0.15)',
           }]}>
-            <Ionicons name="information-circle-outline" size={20} color={colors.primary} />
+            <Icon name="information-circle-outline" size={20} color={colors.primary} />
             <Text style={[styles.infoText, { color: colors.textSecondary }]}>
               You can change these preferences anytime from your profile settings.
             </Text>

@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon, type IconName } from '@/components/ui/icons';
 import { Colors } from '@/constants/Colors';
 import { Spacing, BorderRadius } from '@/constants/Spacing';
 import { Button } from './Button';
 
 interface EmptyStateProps {
-  icon?: keyof typeof MaterialIcons.glyphMap;
+  icon?: IconName;
   title: string;
   description?: string;
   actionLabel?: string;
@@ -29,7 +29,7 @@ export function EmptyState({
   return (
     <View style={[styles.container, style]}>
       <View style={[styles.iconContainer, { backgroundColor: colors.background }]}>
-        <MaterialIcons name={icon} size={48} color={colors.textTertiary} />
+        <Icon name={icon} size={48} color={colors.textTertiary} />
       </View>
       <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
       {description && (

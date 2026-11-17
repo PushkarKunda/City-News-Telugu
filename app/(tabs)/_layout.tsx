@@ -1,16 +1,14 @@
 import { Tabs, usePathname } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { BackHandler, Platform } from 'react-native';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useEffect } from 'react';
 import { useRouter } from 'expo-router';
 import { useAuthStore } from '@/store/authStore';
 import { TabBar } from '@/components/TabBar';
 
 export default function TabLayout() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -52,6 +50,7 @@ export default function TabLayout() {
       if (
         cleanPath === '/settings' ||
         cleanPath === '/menu-bookmarks' ||
+        cleanPath === '/reading-history' ||
         cleanPath === '/help' ||
         cleanPath === '/notifications' ||
         cleanPath === '/profile'
@@ -100,7 +99,7 @@ export default function TabLayout() {
         options={{
           title: 'Home',
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="home" size={24} color={color} />
+            <Icon name="home" size={24} color={color} />
           ),
         }}
       />
@@ -109,7 +108,7 @@ export default function TabLayout() {
         options={{
           title: 'Posts',
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="dynamic-feed" size={24} color={color} />
+            <Icon name="dynamic-feed" size={24} color={color} />
           ),
         }}
       />
@@ -118,17 +117,16 @@ export default function TabLayout() {
         options={{
           title: 'Shorts',
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="play-circle-outline" size={24} color={color} />
+            <Icon name="play-circle-outline" size={24} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="local"
         options={{
-          title: 'Local',
-          tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="near-me" size={24} color={color} />
-          ),
+          // Still reachable from push notifications (/(tabs)/local),
+          // but no longer shown in the footer.
+          href: null,
         }}
       />
       <Tabs.Screen
@@ -136,7 +134,7 @@ export default function TabLayout() {
         options={{
           title: 'Discover',
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="explore" size={24} color={color} />
+            <Icon name="explore" size={24} color={color} />
           ),
         }}
       />
@@ -151,7 +149,7 @@ export default function TabLayout() {
         options={{
           title: 'More',
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="more-horiz" size={24} color={color} />
+            <Icon name="more-horiz" size={24} color={color} />
           ),
         }}
       />
@@ -164,6 +162,13 @@ export default function TabLayout() {
       /> */}
       <Tabs.Screen
         name="menu-bookmarks"
+        options={{
+          href: null,
+          tabBarStyle: { display: 'none' },
+        }}
+      />
+      <Tabs.Screen
+        name="reading-history"
         options={{
           href: null,
           tabBarStyle: { display: 'none' },

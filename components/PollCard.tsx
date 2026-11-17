@@ -1,21 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Pressable,
-  Share,
-  Platform,
-  Linking,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, TouchableOpacity, Pressable, Share, Linking } from 'react-native';
+import { haptics } from '@/utils/haptics';
+import { Icon } from '@/components/ui/icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import * as Haptics from 'expo-haptics';
 import { PollItem } from '@/services/api/polls';
 import { useCastVote, useLocalVotedPolls } from '@/hooks/usePolls';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 
 interface PollCardProps {
   item: PollItem;
@@ -31,15 +21,39 @@ export const PollCard = React.memo(
     votedOptionIndex = null,
     onToggleUI,
   }: PollCardProps) => {
-    const colorScheme = useAppColorScheme();
-    const colors = Colors[colorScheme ?? 'light'];
-    const isDark = colorScheme === 'dark';
+    const { colors, isDark } = useTheme();
 
     const { mutate: castVote } = useCastVote();
     const { data: votedPolls } = useLocalVotedPolls();
 
-    const options = Array.isArray(item?.options) ? item.options : [];
-    const votes = useMemo(() => (Array.isArray(item?.votes) ? item.votes : []), [item?.votes]);
+    // Accept both normalized (`string[]`) and raw feed (`{ text, votes }[]` or
+    // `{ text, percentage }[]`) option shapes so the card never renders an
+    // object as a React child or loses its result bars.
+    const options = useMemo(
+      () =>
+        (Array.isArray(item?.options) ? (item.options as any[]) : []).map((option) =>
+          typeof option === 'string' || typeof option === 'number'
+            ? String(option)
+            : String(option?.text ?? option?.option_text ?? option?.label ?? '')
+        ),
+      [item?.options]
+    );
+
+    const votes = useMemo(() => {
+      if (Array.isArray(item?.votes)) return item.votes;
+      const reportedTotal = Number(item?.total_votes) || 0;
+      return (Array.isArray(item?.options) ? (item.options as any[]) : []).map((option) => {
+        if (!option || typeof option !== 'object') return 0;
+        if (option.votes != null) {
+          const parsed = Number(option.votes);
+          return Number.isFinite(parsed) ? parsed : 0;
+        }
+        const percent = Number(option.percentage);
+        return Number.isFinite(percent)
+          ? Math.round((percent * reportedTotal) / 100)
+          : 0;
+      });
+    }, [item?.votes, item?.options, item?.total_votes]);
 
     // Restore a previously recorded vote for this device so results stay
     // visible after navigating away or restarting the app.
@@ -70,7 +84,9 @@ export const PollCard = React.memo(
       setSelectedOption(effectiveVotedIndex);
     }, [item?.poll_uid, item?.total_votes, votes, options.length, effectiveVotedIndex]);
 
-    const hasVoted = selectedOption !== null;
+    // The server knows the user already voted even when the payload omits which
+    // option was chosen, so gate re-voting on either signal.
+    const hasVoted = selectedOption !== null || item?.has_voted === true;
 
     const calculatePercentages = useMemo(() => {
       if (totalVotes <= 0) return votesList.map(() => 0);
@@ -80,9 +96,7 @@ export const PollCard = React.memo(
     const handleVote = (optionIndex: number) => {
       if (hasVoted) return;
 
-      if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      }
+      haptics.press();
 
       setSelectedOption(optionIndex);
 
@@ -99,9 +113,7 @@ export const PollCard = React.memo(
     };
 
     const handleSharePoll = async (viaWhatsApp = false) => {
-      if (Platform.OS !== 'web') {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      }
+      haptics.tap();
 
       const resultsSummary = options
         .map((opt, idx) => `• ${opt}: ${calculatePercentages[idx] || 0}%`)
@@ -197,7 +209,7 @@ export const PollCard = React.memo(
             </Text>
 
             <View style={styles.metaRow}>
-              <Ionicons name="people-outline" size={15} color={colors.textTertiary} />
+              <Icon name="people-outline" size={15} color={colors.textTertiary} />
               <Text style={[styles.metaText, { color: colors.textSecondary }]}>
                 {totalVotes.toLocaleString()} మంది పాల్గొన్నారు (Votes)
               </Text>
@@ -264,7 +276,7 @@ export const PollCard = React.memo(
                         ]}
                       >
                         {isSelected ? (
-                          <Ionicons name="checkmark" size={12} color="#FFFFFF" />
+                          <Icon name="checkmark" size={12} color="#FFFFFF" />
                         ) : (
                           <Text
                             style={[
@@ -318,7 +330,7 @@ export const PollCard = React.memo(
           <View style={styles.footerSection}>
             {hasVoted ? (
               <View style={styles.votedNotice}>
-                <Ionicons name="checkmark-circle" size={16} color="#10B981" />
+                <Icon name="checkmark-circle" size={16} color="#10B981" />
                 <Text style={styles.votedNoticeText}>
                   మీ ఓటు నమోదైంది! (Vote Recorded)
                 </Text>
@@ -337,7 +349,7 @@ export const PollCard = React.memo(
                 onPress={() => handleSharePoll(true)}
                 activeOpacity={0.8}
               >
-                <Ionicons name="logo-whatsapp" size={17} color="#FFFFFF" />
+                <Icon name="logo-whatsapp" size={17} color="#FFFFFF" />
                 <Text style={styles.whatsappShareText}>
                   ఫలితాలు షేర్ చేయండి (Share)
                 </Text>
@@ -355,7 +367,7 @@ export const PollCard = React.memo(
                 onPress={() => handleSharePoll(false)}
                 activeOpacity={0.7}
               >
-                <Ionicons name="share-social-outline" size={17} color={colors.text} />
+                <Icon name="share-social-outline" size={17} color={colors.text} />
               </TouchableOpacity>
             </View>
           </View>

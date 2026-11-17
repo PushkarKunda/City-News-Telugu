@@ -8,7 +8,7 @@ import {
   TextStyle,
   TouchableOpacityProps,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon, type IconName } from '@/components/ui/icons';
 import { Colors } from '@/constants/Colors';
 import { Spacing, BorderRadius } from '@/constants/Spacing';
 
@@ -22,8 +22,8 @@ interface ButtonProps extends TouchableOpacityProps {
   loading?: boolean;
   disabled?: boolean;
   fullWidth?: boolean;
-  leftIcon?: keyof typeof MaterialIcons.glyphMap;
-  rightIcon?: keyof typeof MaterialIcons.glyphMap;
+  leftIcon?: IconName;
+  rightIcon?: IconName;
   colorScheme?: 'light' | 'dark';
 }
 
@@ -145,7 +145,7 @@ export function Button({
       ) : (
         <>
           {leftIcon && (
-            <MaterialIcons
+            <Icon
               name={leftIcon}
               size={getIconSize()}
               color={getTextColor()}
@@ -154,7 +154,7 @@ export function Button({
           )}
           <Text style={[styles.text, textStyle]}>{title}</Text>
           {rightIcon && (
-            <MaterialIcons
+            <Icon
               name={rightIcon}
               size={getIconSize()}
               color={getTextColor()}

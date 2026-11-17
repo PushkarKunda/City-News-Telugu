@@ -1,12 +1,10 @@
 import { Stack, useRouter, usePathname } from 'expo-router';
-import { Colors } from '@/constants/Colors';
 import { useAuthStore } from '@/store/authStore';
 import { useEffect } from 'react';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 
 export default function OnboardingLayout() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);

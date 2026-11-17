@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, ViewStyle, TextStyle } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon, type IconName } from '@/components/ui/icons';
 import { Colors } from '@/constants/Colors';
 import { Spacing, BorderRadius } from '@/constants/Spacing';
 
@@ -12,7 +12,7 @@ interface BadgeProps {
   variant?: BadgeVariant;
   size?: BadgeSize;
   color?: string;
-  icon?: keyof typeof MaterialIcons.glyphMap;
+  icon?: IconName;
   style?: ViewStyle;
   textStyle?: TextStyle;
   colorScheme?: 'light' | 'dark';
@@ -97,7 +97,7 @@ export function Badge({
   return (
     <View style={[styles.badge, badgeStyle, style]}>
       {icon && (
-        <MaterialIcons
+        <Icon
           name={icon}
           size={getFontSize() + 2}
           color={getTextColor()}

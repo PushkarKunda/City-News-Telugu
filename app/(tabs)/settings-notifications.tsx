@@ -2,11 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, Switch, TouchableOpacity, Alert, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialIcons, Feather } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
-import { Colors } from '@/constants/Colors';
 import { BorderRadius } from '@/constants/Spacing';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { SettingsListSkeleton } from '@/components/ui/SkeletonScreens';
@@ -27,8 +26,7 @@ interface SettingItemProps {
 // ─── Components ─────────────────────────────────────────────────────────────
 
 const SettingItem = ({ icon, title, description, value, onToggle, disabled, color }: SettingItemProps) => {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
 
   return (
     <View style={[styles.settingItem, { borderBottomColor: colors.border }]}>
@@ -54,8 +52,7 @@ const SettingItem = ({ icon, title, description, value, onToggle, disabled, colo
 };
 
 const SectionHeader = ({ title }: { title: string }) => {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
 
   return (
     <Text style={[styles.sectionHeader, { color: colors.textSecondary }]}>{title}</Text>
@@ -65,8 +62,7 @@ const SectionHeader = ({ title }: { title: string }) => {
 // ─── Main Screen ────────────────────────────────────────────────────────────
 
 export default function NotificationSettingsScreen() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   
@@ -166,7 +162,7 @@ export default function NotificationSettingsScreen() {
           onPress={() => router.back()}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <Icon name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: colors.text }]}>Notification Settings</Text>
         <View style={{ width: 40 }} />
@@ -176,7 +172,7 @@ export default function NotificationSettingsScreen() {
         {/* Permission Warning */}
         {!hasPermission && (
           <View style={[styles.warningCard, { backgroundColor: '#FEF3C7', borderColor: '#F59E0B' }]}>
-            <Ionicons name="warning" size={24} color="#F59E0B" />
+            <Icon name="warning" size={24} color="#F59E0B" />
             <View style={styles.warningTextContainer}>
               <Text style={[styles.warningTitle, { color: '#92400E' }]}>Notifications Disabled</Text>
               <Text style={[styles.warningDescription, { color: '#92400E' }]}>
@@ -197,7 +193,7 @@ export default function NotificationSettingsScreen() {
           <SettingItem
             icon={
               <View style={[styles.iconCircle, { backgroundColor: colors.primaryLight }]}>
-                <Ionicons name="notifications" size={24} color={colors.primary} />
+                <Icon name="notifications" size={24} color={colors.primary} />
               </View>
             }
             title="Push Notifications"
@@ -213,7 +209,7 @@ export default function NotificationSettingsScreen() {
           <SettingItem
             icon={
               <View style={[styles.iconCircle, { backgroundColor: '#FEE2E2' }]}>
-                <MaterialIcons name="newspaper" size={20} color="#EF4444" />
+                <Icon name="newspaper" size={20} color="#EF4444" />
               </View>
             }
             title="Breaking News"
@@ -226,7 +222,7 @@ export default function NotificationSettingsScreen() {
           <SettingItem
             icon={
               <View style={[styles.iconCircle, { backgroundColor: '#DCFCE7' }]}>
-                <Ionicons name="location" size={20} color="#22C55E" />
+                <Icon name="location" size={20} color="#22C55E" />
               </View>
             }
             title="Local News"
@@ -239,7 +235,7 @@ export default function NotificationSettingsScreen() {
           <SettingItem
             icon={
               <View style={[styles.iconCircle, { backgroundColor: colors.primaryLight }]}>
-                <Feather name="bar-chart-2" size={20} color={colors.primary} />
+                <Icon name="bar-chart-2" size={20} color={colors.primary} />
               </View>
             }
             title="Poll Updates"
@@ -251,7 +247,7 @@ export default function NotificationSettingsScreen() {
           <SettingItem
             icon={
               <View style={[styles.iconCircle, { backgroundColor: '#FEF3C7' }]}>
-                <Ionicons name="chatbubble" size={20} color="#F59E0B" />
+                <Icon name="chatbubble" size={20} color="#F59E0B" />
               </View>
             }
             title="Comments & Replies"
@@ -264,7 +260,7 @@ export default function NotificationSettingsScreen() {
           <SettingItem
             icon={
               <View style={[styles.iconCircle, { backgroundColor: '#E0E7FF' }]}>
-                <Ionicons name="calendar" size={20} color="#6366F1" />
+                <Icon name="calendar" size={20} color="#6366F1" />
               </View>
             }
             title="Events"
@@ -277,7 +273,7 @@ export default function NotificationSettingsScreen() {
           <SettingItem
             icon={
               <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
-                <Ionicons name="information-circle" size={20} color="#64748B" />
+                <Icon name="information-circle" size={20} color="#64748B" />
               </View>
             }
             title="System Updates"
@@ -295,7 +291,7 @@ export default function NotificationSettingsScreen() {
           <SettingItem
             icon={
               <View style={[styles.iconCircle, { backgroundColor: '#1E293B' }]}>
-                <Ionicons name="moon" size={20} color="#818CF8" />
+                <Icon name="moon" size={20} color="#818CF8" />
               </View>
             }
             title="Do Not Disturb"
@@ -314,7 +310,7 @@ export default function NotificationSettingsScreen() {
                   onPress={() => setTimePickerField('start')}
                 >
                   <Text style={[styles.timeValue, { color: colors.text }]}>{localPreferences.quiet_hours_start}</Text>
-                  <Feather name="clock" size={18} color={colors.textSecondary} />
+                  <Icon name="clock" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
               <View style={styles.timeRow}>
@@ -324,7 +320,7 @@ export default function NotificationSettingsScreen() {
                   onPress={() => setTimePickerField('end')}
                 >
                   <Text style={[styles.timeValue, { color: colors.text }]}>{localPreferences.quiet_hours_end}</Text>
-                  <Feather name="clock" size={18} color={colors.textSecondary} />
+                  <Icon name="clock" size={18} color={colors.textSecondary} />
                 </TouchableOpacity>
               </View>
 
@@ -364,7 +360,7 @@ export default function NotificationSettingsScreen() {
           >
             <View style={styles.settingIcon}>
               <View style={[styles.iconCircle, { backgroundColor: '#F1F5F9' }]}>
-                <Feather name="settings" size={20} color="#64748B" />
+                <Icon name="settings" size={20} color="#64748B" />
               </View>
             </View>
             <View style={styles.settingTextContainer}>
@@ -373,7 +369,7 @@ export default function NotificationSettingsScreen() {
                 Manage notification permissions
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+            <Icon name="chevron-forward" size={20} color={colors.textTertiary} />
           </TouchableOpacity>
         </View>
 
@@ -387,7 +383,7 @@ export default function NotificationSettingsScreen() {
 
         {/* Footer Info */}
         <View style={styles.footerInfo}>
-          <Ionicons name="information-circle-outline" size={16} color={colors.textTertiary} />
+          <Icon name="information-circle-outline" size={16} color={colors.textTertiary} />
           <Text style={[styles.footerText, { color: colors.textTertiary }]}>
             Notification preferences sync across all your devices
           </Text>

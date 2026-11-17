@@ -13,14 +13,13 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { Image as ExpoImage } from 'expo-image';
-import { Colors } from '@/constants/Colors';
 import { useCreateNews, useCategories } from '@/hooks/useNews';
 import { useLanguagesList } from '@/hooks/useApi';
 import { usersApi, type DashboardRecentNews } from '@/services/api/users';
 import { useAuthStore } from '@/store/authStore';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { DashboardSkeleton } from '@/components/ui/SkeletonScreens';
 import { CreateArticleModal } from '@/components/CreateArticleModal';
 import { useAppAlert } from '@/components/AppAlert';
@@ -61,8 +60,7 @@ const formatCount = (n: number | undefined | null): string => {
 
 export default function PublisherDashboard() {
   const { alert, AlertComponent } = useAppAlert();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const cachedPreferences = useAuthStore((state) => state.cachedPreferences);
@@ -203,25 +201,25 @@ export default function PublisherDashboard() {
 
         <View style={styles.articleMeta}>
           <View style={styles.metaItem}>
-            <MaterialIcons name="visibility" size={14} color={colors.textTertiary} />
+            <Icon name="visibility" size={14} color={colors.textTertiary} />
             <Text style={[styles.metaText, { color: colors.textTertiary }]}>
               {formatCount(item.views)}
             </Text>
           </View>
           <View style={styles.metaItem}>
-            <MaterialIcons name="thumb-up" size={14} color={colors.textTertiary} />
+            <Icon name="thumb-up" size={14} color={colors.textTertiary} />
             <Text style={[styles.metaText, { color: colors.textTertiary }]}>
               {formatCount(item.likes)}
             </Text>
           </View>
           <View style={styles.metaItem}>
-            <MaterialIcons name="chat-bubble-outline" size={14} color={colors.textTertiary} />
+            <Icon name="chat-bubble-outline" size={14} color={colors.textTertiary} />
             <Text style={[styles.metaText, { color: colors.textTertiary }]}>
               {formatCount(item.comments)}
             </Text>
           </View>
           <View style={styles.metaItem}>
-            <MaterialIcons name="schedule" size={14} color={colors.textTertiary} />
+            <Icon name="schedule" size={14} color={colors.textTertiary} />
             <Text style={[styles.metaText, { color: colors.textTertiary }]}>
               {item.time_ago || (item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Just now')}
             </Text>
@@ -244,7 +242,7 @@ export default function PublisherDashboard() {
       {/* ── Header ── */}
       <View style={[styles.header, { backgroundColor: colors.surface }]}>
         <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <MaterialIcons name="arrow-back" size={24} color={colors.text} />
+          <Icon name="arrow-back" size={24} color={colors.text} />
         </Pressable>
         <View style={styles.headerContent}>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Publisher Dashboard</Text>
@@ -259,7 +257,7 @@ export default function PublisherDashboard() {
           style={[styles.backButton, { marginRight: 4, opacity: isRefetching ? 0.5 : 1 }]}
           accessibilityLabel="Refresh publisher dashboard"
         >
-          <MaterialIcons
+          <Icon
             name={isRefetching ? 'hourglass-empty' : 'refresh'}
             size={22}
             color={colors.text}
@@ -269,7 +267,7 @@ export default function PublisherDashboard() {
           style={[styles.fabSmall, { backgroundColor: colors.primary }]}
           onPress={() => setIsCreateModalVisible(true)}
         >
-          <MaterialIcons name="add" size={22} color="#fff" />
+          <Icon name="add" size={22} color="#fff" />
         </Pressable>
       </View>
 
@@ -282,7 +280,7 @@ export default function PublisherDashboard() {
         {stats.map((stat) => (
           <View key={stat.label} style={[styles.statCard, { backgroundColor: colors.surface }]}>
             <View style={[styles.statIconBg, { backgroundColor: stat.color + '18' }]}>
-              <MaterialIcons name={stat.icon as any} size={20} color={stat.color} />
+              <Icon name={stat.icon as any} size={20} color={stat.color} />
             </View>
             <Text style={[styles.statValue, { color: colors.text }]}>{stat.value}</Text>
             <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{stat.label}</Text>
@@ -302,7 +300,7 @@ export default function PublisherDashboard() {
             ] as const
           ).map((m) => (
             <View key={m.key} style={styles.engagementItem}>
-              <MaterialIcons name={m.icon as any} size={16} color={colors.primary} />
+              <Icon name={m.icon as any} size={16} color={colors.primary} />
               <Text style={[styles.engagementValue, { color: colors.text }]}>
                 {formatCount(m.value)}
               </Text>
@@ -329,7 +327,7 @@ export default function PublisherDashboard() {
                   },
                 ]}
               >
-                <MaterialIcons
+                <Icon
                   name={config.icon as any}
                   size={16}
                   color={isActive ? config.color : colors.textTertiary}
@@ -351,7 +349,7 @@ export default function PublisherDashboard() {
       {/* ── Article List ── */}
       {isLoadingDashboardError ? (
         <View style={styles.emptyContainer}>
-          <MaterialIcons name="cloud-off" size={56} color={colors.border} />
+          <Icon name="cloud-off" size={56} color={colors.border} />
           <Text style={[styles.emptyTitle, { color: colors.text }]}>
             Couldn't load your articles
           </Text>
@@ -362,7 +360,7 @@ export default function PublisherDashboard() {
             style={[styles.emptyButton, { backgroundColor: colors.primary }]}
             onPress={() => refetchDashboard()}
           >
-            <MaterialIcons name="refresh" size={18} color="#fff" />
+            <Icon name="refresh" size={18} color="#fff" />
             <Text style={styles.emptyButtonText}>Retry</Text>
           </Pressable>
         </View>
@@ -376,7 +374,7 @@ export default function PublisherDashboard() {
         />
       ) : (
         <View style={styles.emptyContainer}>
-          <MaterialIcons name="inbox" size={56} color={colors.border} />
+          <Icon name="inbox" size={56} color={colors.border} />
           <Text style={[styles.emptyTitle, { color: colors.text }]}>No articles here</Text>
           <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
             {activeTab === 'all'
@@ -387,7 +385,7 @@ export default function PublisherDashboard() {
             style={[styles.emptyButton, { backgroundColor: colors.primary }]}
             onPress={() => setIsCreateModalVisible(true)}
           >
-            <MaterialIcons name="edit" size={18} color="#fff" />
+            <Icon name="edit" size={18} color="#fff" />
             <Text style={styles.emptyButtonText}>Write Article</Text>
           </Pressable>
         </View>

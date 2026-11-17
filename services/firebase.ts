@@ -10,8 +10,21 @@ import {
   PhoneAuthProvider,
   FirebaseAuthTypes,
 } from '@react-native-firebase/auth';
+import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 export const firebaseAuth = getAuth();
+
+// ─── Google SDK Sign Out ────────────────────────────────────────────────────
+// Clears the Google account cached by the native Google Sign-In SDK so the
+// next sign-in attempt always shows the account picker instead of silently
+// reusing the previously selected account.
+export const googleSignOut = async (): Promise<void> => {
+  try {
+    await GoogleSignin.signOut();
+  } catch {
+    // No cached Google session (or SDK not configured yet) — nothing to clear.
+  }
+};
 
 // ─── Check Firebase Connection ────────────────────────────────────────────────
 export const checkFirebaseConnection = async (): Promise<void> => {
@@ -172,6 +185,11 @@ export const firebaseSignOut = async (): Promise<void> => {
   } catch (error: any) {
     console.error('❌ Sign Out Failed:', error.message);
   }
+
+  // Also clear the cached Google account selection. Without this, the next
+  // Google sign-in silently reuses the previous account instead of showing
+  // the account picker.
+  await googleSignOut();
 };
 
 // ─── Get Current Token ──────────────────────────────────────────────────────

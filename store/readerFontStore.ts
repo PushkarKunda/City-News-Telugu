@@ -21,7 +21,6 @@ export const FONT_SIZE_CONFIGS: Record<FontSizeLevel, FontSizeConfig> = {
     bodyLineHeight: 22,
     label: 'Small',
     teluguLabel: 'చిన్నది',
-    badge: 'Default',
   },
   medium: {
     headlineSize: 19,
@@ -38,6 +37,7 @@ export const FONT_SIZE_CONFIGS: Record<FontSizeLevel, FontSizeConfig> = {
     bodyLineHeight: 26,
     label: 'Large',
     teluguLabel: 'పెద్దది',
+    badge: 'Default',
   },
   xlarge: {
     headlineSize: 23,
@@ -65,18 +65,18 @@ interface ReaderFontState {
 const STORAGE_KEY = '@city_news_font_size_level';
 
 export const useReaderFontStore = create<ReaderFontState>((set) => ({
-  fontSizeLevel: 'small',
-  headlineSize: FONT_SIZE_CONFIGS.small.headlineSize,
-  bodySize: FONT_SIZE_CONFIGS.small.bodySize,
-  headlineLineHeight: FONT_SIZE_CONFIGS.small.headlineLineHeight,
-  bodyLineHeight: FONT_SIZE_CONFIGS.small.bodyLineHeight,
+  fontSizeLevel: 'large',
+  headlineSize: FONT_SIZE_CONFIGS.large.headlineSize,
+  bodySize: FONT_SIZE_CONFIGS.large.bodySize,
+  headlineLineHeight: FONT_SIZE_CONFIGS.large.headlineLineHeight,
+  bodyLineHeight: FONT_SIZE_CONFIGS.large.bodyLineHeight,
   isModalOpen: false,
 
   openModal: () => set({ isModalOpen: true }),
   closeModal: () => set({ isModalOpen: false }),
 
   setFontSizeLevel: async (level: FontSizeLevel) => {
-    const config = FONT_SIZE_CONFIGS[level] || FONT_SIZE_CONFIGS.small;
+    const config = FONT_SIZE_CONFIGS[level] || FONT_SIZE_CONFIGS.large;
     set({
       fontSizeLevel: level,
       headlineSize: config.headlineSize,
@@ -94,9 +94,9 @@ export const useReaderFontStore = create<ReaderFontState>((set) => ({
     try {
       const saved = await AsyncStorage.getItem(STORAGE_KEY);
       if (saved) {
-        let level: FontSizeLevel = 'small';
-        // Backward compatibility for previously saved 'normal' or 'large'
-        if (saved === 'normal') level = 'small';
+        let level: FontSizeLevel = 'large';
+        // Backward compatibility for previously saved 'normal'
+        if (saved === 'normal') level = 'large';
         else if (saved === 'small' || saved === 'medium' || saved === 'large' || saved === 'xlarge') {
           level = saved;
         }

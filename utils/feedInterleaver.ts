@@ -17,6 +17,7 @@
 
 import type { FeedItem, NewsArticle } from '@/services/api/news';
 import type { Advertisement, SponsoredPost } from '@/services/api/content';
+import { normalizePoll } from '@/services/api/polls';
 import type { PollItem } from '@/services/api/polls';
 import type { Post } from '@/services/api/posts';
 
@@ -44,6 +45,7 @@ function categorizeAd(ad: Advertisement, pools: ItemPools): void {
   const adType = String((ad as any).ad_type || (ad as any).type || '').toLowerCase();
   const isPremium =
     (ad as any).is_premium === true ||
+    (ad as any).priority === 'premium' ||
     adType === 'premium' ||
     (ad as any).placement === 'slot_0' ||
     (ad as any).placement === 'hero';
@@ -114,9 +116,13 @@ export function interleaveFeed(
         case 'sponsored':
           pools.sponsored.push(data as SponsoredPost);
           break;
-        case 'poll':
-          pools.polls.push(data as any);
+        case 'poll': {
+          // Feed polls arrive with `options: { id, text, votes, percentage }[]`
+          // while PollCard renders `options: string[]` + `votes: number[]`.
+          const poll = normalizePoll(data);
+          if (poll) pools.polls.push(poll);
           break;
+        }
         case 'post':
           pools.posts.push(data as any);
           break;

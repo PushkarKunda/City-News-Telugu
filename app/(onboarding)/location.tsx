@@ -13,11 +13,10 @@ import {
 } from 'react-native';
 import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter, usePathname } from 'expo-router'; // Added usePathname
-import { Colors } from '@/constants/Colors';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useLanguagesList, useStatesList } from '@/hooks/useApi';
 import { usersApi } from '@/services/api';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
@@ -54,9 +53,7 @@ function StateCard({
   marginRight,
   marginBottom,
 }: StateCardProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -142,8 +139,7 @@ function StateCard({
 
 export default function LocationScreen() {
   const { alert, AlertComponent } = useAppAlert();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const router = useRouter();
   const pathname = usePathname(); // Added
 
@@ -449,7 +445,7 @@ export default function LocationScreen() {
           onPress={() => router.back()}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+          <Icon name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
 
         <Text
@@ -509,7 +505,7 @@ export default function LocationScreen() {
               },
             ]}
           >
-            <Ionicons
+            <Icon
               name="search-outline"
               size={20}
               color={colors.textSecondary}
@@ -547,7 +543,7 @@ export default function LocationScreen() {
               {isLocating ? (
                 <ActivityIndicator size="small" color={colors.primary} />
               ) : (
-                <Ionicons name="locate-outline" size={20} color={colors.primary} />
+                <Icon name="locate-outline" size={20} color={colors.primary} />
               )}
               <Text style={[styles.gpsButtonText, { color: colors.primary }]}>
                 {isLocating ? 'Locating...' : 'Use current location'}

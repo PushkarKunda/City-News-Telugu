@@ -7,10 +7,9 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
+import { Icon } from '@/components/ui/icons';
 import { useAuthStore } from '@/store/authStore';
 import { StatusBar } from 'expo-status-bar';
 import { useAppAlert } from '@/components/AppAlert';
@@ -18,9 +17,7 @@ import InitialsAvatar from '@/components/InitialsAvatar';
 
 export default function MoreScreen() {
   const { alert, AlertComponent } = useAppAlert();
-  const colorScheme = useAppColorScheme();
-  const isDark = colorScheme === 'dark';
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -57,6 +54,15 @@ export default function MoreScreen() {
           color: '#EC4899',
           bgColor: 'rgba(236, 72, 153, 0.1)',
           route: '/(tabs)/menu-bookmarks',
+        },
+        {
+          id: 'reading-history',
+          label: 'History & Offline',
+          sub: 'Recently read and saved offline stories',
+          icon: 'time-outline',
+          color: '#0EA5E9',
+          bgColor: 'rgba(14, 165, 233, 0.1)',
+          route: '/(tabs)/reading-history',
         },
       ],
     },
@@ -122,12 +128,12 @@ export default function MoreScreen() {
             <View style={styles.nameRow}>
               <Text style={[styles.userName, { color: colors.text }]}>{displayName}</Text>
               {user?.isPublisher && (
-                <Ionicons name="checkmark-circle" size={16} color={colors.primary} style={{ marginLeft: 4 }} />
+                <Icon name="checkmark-circle" size={16} color={colors.primary} style={{ marginLeft: 4 }} />
               )}
             </View>
             <Text style={[styles.userHandle, { color: colors.textSecondary }]}>{userHandle}</Text>
           </View>
-          <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
+          <Icon name="chevron-forward" size={20} color={colors.textTertiary} />
         </TouchableOpacity>
 
         {/* Sections */}
@@ -145,13 +151,13 @@ export default function MoreScreen() {
                     onPress={() => router.push(item.route as any)}
                   >
                     <View style={[styles.iconWrapper, { backgroundColor: item.bgColor }]}>
-                      <Ionicons name={item.icon as any} size={22} color={item.color} />
+                      <Icon name={item.icon as any} size={22} color={item.color} />
                     </View>
                     <View style={styles.itemDetails}>
                       <Text style={[styles.itemLabel, { color: colors.text }]}>{item.label}</Text>
                       <Text style={[styles.itemSub, { color: colors.textSecondary }]}>{item.sub}</Text>
                     </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                    <Icon name="chevron-forward" size={18} color={colors.textTertiary} />
                   </TouchableOpacity>
                   {itemIdx < section.items.length - 1 && (
                     <View style={[styles.divider, { backgroundColor: colors.divider }]} />
@@ -174,7 +180,7 @@ export default function MoreScreen() {
           activeOpacity={0.8}
           onPress={handleLogout}
         >
-          <Ionicons name="log-out-outline" size={22} color="#EF4444" style={{ marginRight: 8 }} />
+          <Icon name="log-out-outline" size={22} color="#EF4444" style={{ marginRight: 8 }} />
           <Text style={styles.logoutText}>Log Out</Text>
         </TouchableOpacity>
       </ScrollView>

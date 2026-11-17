@@ -9,14 +9,13 @@ import {
   Platform,
   Dimensions,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { haptics } from '@/utils/haptics';
+import { Icon, type IconName } from '@/components/ui/icons';
+import { useTheme } from '@/hooks/useTheme';
 
 const { height: screenHeight } = Dimensions.get('window');
 
-const CATEGORY_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+const CATEGORY_ICONS: Record<string, IconName> = {
   'for-you': 'sparkles',
   all: 'albums',
   politics: 'business',
@@ -79,19 +78,15 @@ export function CategoryExplorerModal({
   activeCategoryId,
   onSelectCategory,
 }: CategoryExplorerModalProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
 
   const handleSelect = (id: 'for-you' | number) => {
-    if (Platform.OS !== 'web') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    }
+    haptics.tap();
     onSelectCategory(id);
     onClose();
   };
 
-  const getIconName = (name: string): keyof typeof Ionicons.glyphMap => {
+  const getIconName = (name: string): IconName => {
     const key = name.toLowerCase().trim();
     return CATEGORY_ICONS[key] || 'newspaper-outline';
   };
@@ -131,7 +126,7 @@ export function CategoryExplorerModal({
           {/* Header */}
           <View style={[styles.headerRow, { borderBottomColor: colors.divider }]}>
             <View style={styles.headerTitleWrap}>
-              <Ionicons name="grid-outline" size={19} color={colors.primary} />
+              <Icon name="grid-outline" size={19} color={colors.primary} />
               <View style={{ marginLeft: 8 }}>
                 <Text style={[styles.headerTitle, { color: colors.text }]}>
                   వార్తల విభాగాలు (Categories)
@@ -149,7 +144,7 @@ export function CategoryExplorerModal({
               ]}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             >
-              <Ionicons name="close" size={20} color={colors.textSecondary} />
+              <Icon name="close" size={20} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
 
@@ -196,7 +191,7 @@ export function CategoryExplorerModal({
                       },
                     ]}
                   >
-                    <Ionicons
+                    <Icon
                       name={iconName}
                       size={18}
                       color={isActive ? '#FFFFFF' : brandColor}
@@ -230,7 +225,7 @@ export function CategoryExplorerModal({
                   </View>
 
                   {isActive && (
-                    <Ionicons
+                    <Icon
                       name="checkmark-circle"
                       size={16}
                       color={brandColor}

@@ -6,7 +6,7 @@ import {
   TouchableOpacity,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { TELUGU_FONT_STACK } from '@/constants/Typography';
 
 const SWIPE_HINT_STORAGE_KEY = '@city_news_swipe_hint_seen';
@@ -124,7 +124,7 @@ export const SwipeHint = React.memo(({ dismissTrigger, bottomOffset = 76 }: Swip
         accessibilityLabel="Swipe up for next news"
       >
         <Animated.View style={{ transform: [{ translateY: bounceAnim }] }}>
-          <Ionicons name="arrow-up" size={13} color="#A5B4FC" />
+          <Icon name="arrow-up" size={13} color="#A5B4FC" />
         </Animated.View>
         <Text style={styles.text}>
           Swipe up for next <Text style={styles.teluguText}>· పైకి స్వైప్ చేయండి</Text>

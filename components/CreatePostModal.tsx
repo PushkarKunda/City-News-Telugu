@@ -12,11 +12,10 @@ import {
   ScrollView,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { Image } from 'expo-image';
 import { useQuery } from '@tanstack/react-query';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useAuthStore } from '@/store/authStore';
 import { postKeys, useCreatePost } from '@/hooks/usePosts';
 import { postsApi } from '@/services/api/posts';
@@ -44,8 +43,7 @@ export function CreatePostModal({
   onCreated,
   suggestedTags = [],
 }: CreatePostModalProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
   const { alert, AlertComponent } = useAppAlert();
 
   const userDistrict = useAuthStore((s) => s.user?.district || s.user?.state || 'Your Neighborhood');
@@ -79,7 +77,7 @@ export function CreatePostModal({
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
-        alert('Permission Denied', 'Please allow photo access to upload an image.', [{ text: 'OK' }], { icon: 'lock-closed-outline', iconColor: '#F59E0B' });
+        alert.warning('Permission Denied', 'Please allow photo access to upload an image.');
         return;
       }
 
@@ -99,7 +97,7 @@ export function CreatePostModal({
       setImageUrl(publicUrl);
     } catch (err) {
       console.warn('[CreatePostModal] Image upload failed:', err);
-      alert('Upload Failed', getUserFacingError(err, 'Could not upload image. Please try again.'), [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+      alert.error('Upload Failed', getUserFacingError(err, 'Could not upload image. Please try again.'));
     } finally {
       setIsUploadingImage(false);
     }
@@ -119,7 +117,7 @@ export function CreatePostModal({
 
   const handleCreatePost = () => {
     if (!content.trim() && !imageUrl.trim()) {
-      alert('Empty Post', 'Please write something or provide an image link.', [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#F59E0B' });
+      alert.warning('Empty Post', 'Please write something or provide an image link.');
       return;
     }
 
@@ -145,10 +143,10 @@ export function CreatePostModal({
           resetForm();
           onClose();
           onCreated?.(response);
-          alert('Success', 'Your post has been published to the community!', [{ text: 'OK' }], { icon: 'checkmark-circle', iconColor: '#10B981' });
+          alert.success('Success', 'Your post has been published to the community!');
         },
         onError: (error: any) => {
-          alert('Error', getUserFacingError(error, 'Failed to create post. Please try again.'), [{ text: 'OK' }], { icon: 'alert-circle', iconColor: '#EF4444' });
+          alert.error('Error', getUserFacingError(error, 'Failed to create post. Please try again.'));
         },
       }
     );
@@ -187,11 +185,11 @@ export function CreatePostModal({
             {/* Modal Header */}
             <View style={[styles.modalHeader, { borderBottomColor: colors.divider }]}>
               <View style={styles.modalHeaderTitleRow}>
-                <Ionicons name="create-outline" size={20} color={colors.primary} style={{ marginRight: 6 }} />
+                <Icon name="create-outline" size={20} color={colors.primary} style={{ marginRight: 6 }} />
                 <Text style={[styles.modalTitle, { color: colors.text }]}>Create Community Post</Text>
               </View>
               <TouchableOpacity onPress={handleClose} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                <Ionicons name="close" size={22} color={colors.textSecondary} />
+                <Icon name="close" size={22} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -201,7 +199,7 @@ export function CreatePostModal({
                 style={[styles.composerModeItem, composerType === 'text' && styles.composerModeItemActive]}
                 onPress={() => setComposerType('text')}
               >
-                <Ionicons name="text-outline" size={16} color={composerType === 'text' ? '#6366F1' : colors.textSecondary} />
+                <Icon name="text-outline" size={16} color={composerType === 'text' ? '#6366F1' : colors.textSecondary} />
                 <Text style={[styles.composerModeLabel, { color: composerType === 'text' ? '#6366F1' : colors.textSecondary }, composerType === 'text' && { fontWeight: '700' }]}>Text</Text>
               </TouchableOpacity>
 
@@ -209,7 +207,7 @@ export function CreatePostModal({
                 style={[styles.composerModeItem, composerType === 'photo' && styles.composerModeItemActive]}
                 onPress={() => setComposerType('photo')}
               >
-                <Ionicons name="image-outline" size={16} color={composerType === 'photo' ? '#10B981' : colors.textSecondary} />
+                <Icon name="image-outline" size={16} color={composerType === 'photo' ? '#10B981' : colors.textSecondary} />
                 <Text style={[styles.composerModeLabel, { color: composerType === 'photo' ? '#10B981' : colors.textSecondary }, composerType === 'photo' && { fontWeight: '700' }]}>Photo</Text>
               </TouchableOpacity>
 
@@ -222,7 +220,7 @@ export function CreatePostModal({
                   }
                 }}
               >
-                <Ionicons name="alert-circle-outline" size={16} color={composerType === 'issue' ? '#F59E0B' : colors.textSecondary} />
+                <Icon name="alert-circle-outline" size={16} color={composerType === 'issue' ? '#F59E0B' : colors.textSecondary} />
                 <Text style={[styles.composerModeLabel, { color: composerType === 'issue' ? '#F59E0B' : colors.textSecondary }, composerType === 'issue' && { fontWeight: '700' }]}>Report Issue</Text>
               </TouchableOpacity>
 
@@ -235,7 +233,7 @@ export function CreatePostModal({
                   }
                 }}
               >
-                <Ionicons name="chatbubbles-outline" size={16} color={composerType === 'question' ? '#3B82F6' : colors.textSecondary} />
+                <Icon name="chatbubbles-outline" size={16} color={composerType === 'question' ? '#3B82F6' : colors.textSecondary} />
                 <Text style={[styles.composerModeLabel, { color: composerType === 'question' ? '#3B82F6' : colors.textSecondary }, composerType === 'question' && { fontWeight: '700' }]}>Ask Local</Text>
               </TouchableOpacity>
             </View>
@@ -301,7 +299,7 @@ export function CreatePostModal({
                     {isUploadingImage ? (
                       <ActivityIndicator size="small" color={colors.primary} />
                     ) : (
-                      <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
+                      <Icon name="cloud-upload-outline" size={18} color={colors.primary} />
                     )}
                     <Text style={[styles.imageUploadBtnText, { color: colors.primary }]}>
                       {isUploadingImage
@@ -324,7 +322,7 @@ export function CreatePostModal({
                         onPress={() => setImageUrl('')}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                       >
-                        <Ionicons name="close-circle" size={22} color="#FFFFFF" />
+                        <Icon name="close-circle" size={22} color="#FFFFFF" />
                       </TouchableOpacity>
                     </View>
                   )}

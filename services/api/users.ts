@@ -237,11 +237,11 @@ export interface UserPreferences {
 }
 
 export interface UpdatePreferencesPayload {
-  language_id: number | null;
-  state_id: number | null;
-  district_id: number | null;
-  city_id: number | null;
-  category_ids: number[] | null;
+  language_id?: number | null;
+  state_id?: number | null;
+  district_id?: number | null;
+  city_id?: number | null;
+  category_ids?: number[] | null;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -298,21 +298,89 @@ export const usersApi = {
   },
 
   /**
+   * DELETE /user/preferences/me
+   * Delete current user's preferences.
+   * After deletion, preferences can be cleanly recreated with POST.
+   */
+  deletePreferences: async (): Promise<void> => {
+    await request<void>({
+      url: API_ROUTES.user.preferences,
+      method: 'DELETE',
+    });
+  },
+
+  /**
    * PATCH /user/preferences/me
    * Update user preferences
+   * Filter out undefined but KEEP null values (null = clear field, e.g. city_id when changing districts)
+   * If validation fails due to conflicting old city (e.g. City 5 doesn't belong to District 19),
+   * cleanly deletes the old preferences and recreates with POST.
    */
   updatePreferences: async (
     payload: UpdatePreferencesPayload
   ): Promise<UserPreferences> => {
+    const safeCategoryIds =
+      Array.isArray(payload.category_ids) && payload.category_ids.length > 0
+        ? payload.category_ids
+        : [1, 2, 3, 4];
+    const safeLanguageId = payload.language_id ?? 1;
+
+    const fullPayload = {
+      language_id: safeLanguageId,
+      state_id: payload.state_id ?? null,
+      district_id: payload.district_id ?? null,
+      city_id: payload.city_id ?? null,
+      category_ids: safeCategoryIds,
+    };
+
     const cleanPayload = Object.fromEntries(
-      Object.entries(payload).filter(([, v]) => v !== null)
+      Object.entries(payload).filter(([_, v]) => v !== undefined)
     ) as UpdatePreferencesPayload;
 
-    return await request<UserPreferences>({
-      url: API_ROUTES.user.preferences,
-      method: 'PATCH',
-      data: cleanPayload,
-    });
+    const recreatePreferences = async (): Promise<UserPreferences> => {
+      try {
+        await request<void>({
+          url: API_ROUTES.user.preferences,
+          method: 'DELETE',
+        });
+      } catch (delErr: any) {
+        console.warn(
+          '[usersApi.updatePreferences] DELETE non-fatal:',
+          delErr?.response?.data || delErr?.message
+        );
+      }
+      return await request<UserPreferences>({
+        url: API_ROUTES.user.preferences,
+        method: 'POST',
+        data: fullPayload,
+      });
+    };
+
+    try {
+      return await request<UserPreferences>({
+        url: API_ROUTES.user.preferences,
+        method: 'PATCH',
+        data: cleanPayload,
+      });
+    } catch (err: any) {
+      console.warn(
+        '[usersApi.updatePreferences] PATCH failed, trying PUT:',
+        err?.response?.data || err?.message
+      );
+      try {
+        return await request<UserPreferences>({
+          url: API_ROUTES.user.preferences,
+          method: 'PUT',
+          data: fullPayload,
+        });
+      } catch (putErr: any) {
+        console.warn(
+          '[usersApi.updatePreferences] PUT failed, recreating preferences (DELETE + POST):',
+          putErr?.response?.data || putErr?.message
+        );
+        return await recreatePreferences();
+      }
+    }
   },
 
   /**
@@ -323,14 +391,25 @@ export const usersApi = {
     payload: UpdatePreferencesPayload
   ): Promise<UserPreferences> => {
     const cleanPayload = Object.fromEntries(
-      Object.entries(payload).filter(([, v]) => v !== null)
+      Object.entries(payload).filter(([_, v]) => v !== undefined)
     ) as UpdatePreferencesPayload;
 
-    return await request<UserPreferences>({
-      url: API_ROUTES.user.preferences,
-      method: 'POST',
-      data: cleanPayload,
-    });
+    try {
+      return await request<UserPreferences>({
+        url: API_ROUTES.user.preferences,
+        method: 'POST',
+        data: cleanPayload,
+      });
+    } catch (err: any) {
+      if (err?.response?.status === 409 || err?.response?.status === 400) {
+        return await request<UserPreferences>({
+          url: API_ROUTES.user.preferences,
+          method: 'PUT',
+          data: cleanPayload,
+        });
+      }
+      throw err;
+    }
   },
 
   /**

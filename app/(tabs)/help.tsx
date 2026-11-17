@@ -12,9 +12,8 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { Icon } from '@/components/ui/icons';
+import { useTheme } from '@/hooks/useTheme';
 import { useAppAlert } from '@/components/AppAlert';
 
 // Enable LayoutAnimation for Android
@@ -65,8 +64,7 @@ const FAQS: FAQItem[] = [
 ];
 
 export default function HelpSupportScreen() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { alert, AlertComponent } = useAppAlert();
@@ -146,7 +144,7 @@ export default function HelpSupportScreen() {
           onPress={() => router.push('/(tabs)/more')}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={22} color={colors.text} />
+          <Icon name="arrow-back" size={22} color={colors.text} />
         </TouchableOpacity>
         
         <Text style={[styles.headerTitle, { color: colors.text }]}>Help & Support</Text>
@@ -166,7 +164,7 @@ export default function HelpSupportScreen() {
 
           {/* Search Box */}
           <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="search-outline" size={20} color={colors.textTertiary} style={styles.searchIcon} />
+            <Icon name="search-outline" size={20} color={colors.textTertiary} style={styles.searchIcon} />
             <TextInput
               placeholder="Search topics, questions..."
               placeholderTextColor={colors.textTertiary}
@@ -176,7 +174,7 @@ export default function HelpSupportScreen() {
             />
             {searchQuery ? (
               <TouchableOpacity onPress={() => setSearchQuery('')}>
-                <Ionicons name="close-circle" size={18} color={colors.textTertiary} />
+                <Icon name="close-circle" size={18} color={colors.textTertiary} />
               </TouchableOpacity>
             ) : null}
           </View>
@@ -193,7 +191,7 @@ export default function HelpSupportScreen() {
               activeOpacity={0.75}
             >
               <View style={[styles.quickIconContainer, { backgroundColor: 'rgba(0, 106, 97, 0.08)' }]}>
-                <Ionicons name="call-outline" size={22} color="#006A61" />
+                <Icon name="call-outline" size={22} color="#006A61" />
               </View>
               <Text style={[styles.quickTitle, { color: colors.text }]}>Call Helpline</Text>
               <Text style={[styles.quickDesc, { color: colors.textSecondary }]}>Toll-Free 24/7</Text>
@@ -206,7 +204,7 @@ export default function HelpSupportScreen() {
               activeOpacity={0.75}
             >
               <View style={[styles.quickIconContainer, { backgroundColor: 'rgba(70, 72, 212, 0.08)' }]}>
-                <Ionicons name="mail-outline" size={22} color="#4648D4" />
+                <Icon name="mail-outline" size={22} color="#4648D4" />
               </View>
               <Text style={[styles.quickTitle, { color: colors.text }]}>Email Us</Text>
               <Text style={[styles.quickDesc, { color: colors.textSecondary }]}>support@hyperlocal.news</Text>
@@ -263,7 +261,7 @@ export default function HelpSupportScreen() {
                       activeOpacity={0.7}
                     >
                       <Text style={[styles.faqQuestion, { color: colors.text }]}>{faq.question}</Text>
-                      <Ionicons
+                      <Icon
                         name={isExpanded ? 'chevron-up' : 'chevron-down'}
                         size={18}
                         color={colors.textSecondary}
@@ -286,7 +284,7 @@ export default function HelpSupportScreen() {
               })
             ) : (
               <View style={styles.noFaqs}>
-                <Ionicons name="search" size={32} color={colors.textTertiary} />
+                <Icon name="search" size={32} color={colors.textTertiary} />
                 <Text style={[styles.noFaqText, { color: colors.textSecondary }]}>
                   No questions match your search.
                 </Text>
@@ -354,7 +352,7 @@ export default function HelpSupportScreen() {
               activeOpacity={0.8}
               disabled={isSubmitting}
             >
-              <MaterialCommunityIcons
+              <Icon
                 name={isSubmitting ? 'loading' : 'send'}
                 size={18}
                 color="#FFFFFF"

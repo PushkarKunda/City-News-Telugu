@@ -14,12 +14,12 @@ import {
   AppState,
   AppStateStatus,
 } from 'react-native';
-import * as Haptics from 'expo-haptics';
+import { haptics } from '@/utils/haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon, type IconName } from '@/components/ui/icons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PostsSkeleton } from '@/components/ui/SkeletonScreens';
@@ -38,7 +38,7 @@ type FilterCategory = 'all' | 'trending' | 'issues' | 'discussions' | 'events';
 
 const POSTS_HINT_SHOWN_KEY = '@city_news_posts_chrome_hint_shown';
 
-const FILTER_TABS: { key: FilterCategory; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+const FILTER_TABS: { key: FilterCategory; label: string; icon: IconName }[] = [
   { key: 'all', label: 'All', icon: 'apps-outline' },
   { key: 'trending', label: 'Trending', icon: 'flame-outline' },
   { key: 'issues', label: 'Local Issues', icon: 'alert-circle-outline' },
@@ -288,7 +288,7 @@ export default function PostsScreen() {
     }).start(() => {
       setShowMenuHint(false);
     });
-    AsyncStorage.setItem(POSTS_HINT_SHOWN_KEY, 'true').catch(() => {});
+    AsyncStorage.setItem(POSTS_HINT_SHOWN_KEY, 'true');
   }, [hintOpacity]);
 
   const dismissMenuHintRef = useRef(dismissMenuHint);
@@ -311,7 +311,7 @@ export default function PostsScreen() {
           }, 3000);
         }
       })
-      .catch(() => {});
+      ;
 
     return () => {
       isMounted = false;
@@ -335,9 +335,7 @@ export default function PostsScreen() {
         if (nextIndex !== lastActiveIndexRef.current) {
           lastActiveIndexRef.current = nextIndex;
           setActiveIndex(nextIndex);
-          if (Platform.OS !== 'web') {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          }
+          haptics.tap();
           // Dismiss one-time menu hint on first swipe
           dismissMenuHintRef.current();
           // Auto-hide the chrome, but only for genuine swipes. Viewability
@@ -485,7 +483,7 @@ export default function PostsScreen() {
           <View style={styles.headerTitleRow}>
             <Text style={styles.headerTitle}>Community</Text>
             <View style={styles.neighborhoodPill}>
-              <Ionicons name="location" size={12} color="#60A5FA" />
+              <Icon name="location" size={12} color="#60A5FA" />
               <Text style={styles.neighborhoodPillText} numberOfLines={1}>
                 {userDistrict}
               </Text>
@@ -500,7 +498,7 @@ export default function PostsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Create community post"
             >
-              <Ionicons name="add" size={20} color="#FFFFFF" />
+              <Icon name="add" size={20} color="#FFFFFF" />
             </TouchableOpacity>
             <TouchableOpacity
               style={[
@@ -514,7 +512,7 @@ export default function PostsScreen() {
               activeOpacity={0.7}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             >
-              <Ionicons
+              <Icon
                 name={isSearchActive ? 'close' : 'search'}
                 size={18}
                 color="#FFFFFF"
@@ -526,7 +524,7 @@ export default function PostsScreen() {
         {/* Search Bar Input (toggled open) */}
         {isSearchActive && (
           <View style={styles.searchBarWrapper}>
-            <Ionicons name="search" size={15} color="rgba(255,255,255,0.7)" style={{ marginRight: 6 }} />
+            <Icon name="search" size={15} color="rgba(255,255,255,0.7)" style={{ marginRight: 6 }} />
             <TextInput
               style={styles.searchBarInput}
               placeholder="Search posts, topics, members..."
@@ -538,7 +536,7 @@ export default function PostsScreen() {
             />
             {searchQuery.length > 0 && (
               <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
-                <Ionicons name="close-circle" size={16} color="rgba(255,255,255,0.7)" />
+                <Icon name="close-circle" size={16} color="rgba(255,255,255,0.7)" />
               </TouchableOpacity>
             )}
           </View>
@@ -562,7 +560,7 @@ export default function PostsScreen() {
                 onPress={() => handleTabChange(tab.key)}
                 activeOpacity={0.75}
               >
-                <Ionicons
+                <Icon
                   name={tab.icon}
                   size={13}
                   color={isSelected ? '#FFFFFF' : 'rgba(255,255,255,0.85)'}
@@ -585,11 +583,11 @@ export default function PostsScreen() {
         {selectedTag && (
           <View style={styles.activeTagBanner}>
             <View style={styles.activeTagLeft}>
-              <Ionicons name="pricetag" size={13} color="#60A5FA" />
+              <Icon name="pricetag" size={13} color="#60A5FA" />
               <Text style={styles.activeTagText}>#{selectedTag}</Text>
             </View>
             <TouchableOpacity onPress={() => setSelectedTag(null)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <Ionicons name="close-circle" size={16} color="#FFFFFF" />
+              <Icon name="close-circle" size={16} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         )}
@@ -604,7 +602,7 @@ export default function PostsScreen() {
       ) : isFeedError && filteredPosts.length === 0 ? (
         // Error State with Retry
         <View style={[styles.errorStateContainer, { height: pageHeight }]}>
-          <Ionicons name="alert-circle-outline" size={56} color="#EF4444" />
+          <Icon name="alert-circle-outline" size={56} color="#EF4444" />
           <Text style={styles.errorTitle}>Unable to load posts</Text>
           <Text style={styles.errorSubtitle}>Please check your internet connection and try again.</Text>
           <TouchableOpacity style={styles.retryButton} onPress={refetch} activeOpacity={0.85}>
@@ -614,7 +612,7 @@ export default function PostsScreen() {
       ) : filteredPosts.length === 0 ? (
         // Friendly Empty State
         <View style={[styles.emptyContainer, { height: pageHeight }]}>
-          <Ionicons name="chatbubbles-outline" size={60} color="rgba(255,255,255,0.35)" />
+          <Icon name="chatbubbles-outline" size={60} color="rgba(255,255,255,0.35)" />
           <Text style={styles.emptyTitle}>
             {searchQuery || selectedTag ? 'No matching posts found' : 'No posts in your area yet'}
           </Text>
@@ -636,7 +634,7 @@ export default function PostsScreen() {
             }}
             activeOpacity={0.85}
           >
-            <Ionicons name="add" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Icon name="add" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
             <Text style={styles.emptyCreateButtonText}>
               {searchQuery || selectedTag ? 'Clear Filters' : 'Create post'}
             </Text>
@@ -700,7 +698,7 @@ export default function PostsScreen() {
             accessibilityLabel="Tap to show menu"
             accessibilityHint="Tap anywhere to reveal navigation bar and header"
           >
-            <Ionicons name="sparkles" size={13} color="#818CF8" />
+            <Icon name="sparkles" size={13} color="#818CF8" />
             <Text style={styles.menuHintText}>Tap to show menu</Text>
           </TouchableOpacity>
         </Animated.View>

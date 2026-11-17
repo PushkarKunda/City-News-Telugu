@@ -70,9 +70,14 @@ export function useHomeScreen(params?: {
       queryClient.setQueryData(pollKeys.active, active_polls);
     }
 
-    // Seed Feed
+    // Seed Feed and Individual Articles
     if (feed && feed.items) {
       queryClient.setQueryData(newsKeys.feed(memoizedParams), feed);
+      for (const item of feed.items) {
+        if (item.type === 'news' && item.data && (item.data as any).news_uid) {
+          queryClient.setQueryData(newsKeys.single((item.data as any).news_uid), item.data);
+        }
+      }
     }
 
     // Seed Bookmarks

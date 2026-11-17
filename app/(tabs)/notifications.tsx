@@ -1,10 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useRouter } from 'expo-router';
-import { Ionicons, MaterialIcons, Feather } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
+import { Icon } from '@/components/ui/icons';
 import { BorderRadius } from '@/constants/Spacing';
 import { useNotifications, useUnreadCount, useMarkNotificationRead, useMarkAllNotificationsRead } from '@/hooks/useNotifications';
 import { NotificationsSkeleton } from '@/components/ui/SkeletonScreens';
@@ -22,8 +21,7 @@ interface NotificationItem {
 export const INITIAL_NOTIFICATIONS: NotificationItem[] = [];
 
 export default function NotificationsScreen() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -122,12 +120,12 @@ export default function NotificationsScreen() {
     const size = 20;
 
     if (details.lib === 'MaterialIcons') {
-      return <MaterialIcons name={details.name as any} size={size} color={details.iconColor} />;
+      return <Icon name={details.name as any} size={size} color={details.iconColor} />;
     }
     if (details.lib === 'Feather') {
-      return <Feather name={details.name as any} size={size} color={details.iconColor} />;
+      return <Icon name={details.name as any} size={size} color={details.iconColor} />;
     }
-    return <Ionicons name={details.name as any} size={size} color={details.iconColor} />;
+    return <Icon name={details.name as any} size={size} color={details.iconColor} />;
   };
 
   const renderNotificationCard = (item: NotificationItem) => {
@@ -188,7 +186,7 @@ export default function NotificationsScreen() {
           onPress={() => router.push('/(tabs)/more')}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={20} color={colors.text} />
+          <Icon name="arrow-back" size={20} color={colors.text} />
         </TouchableOpacity>
         <View style={styles.headerTitleContainer}>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Notifications</Text>
@@ -236,7 +234,7 @@ export default function NotificationsScreen() {
         /* Empty State */
         <View style={styles.emptyStateContainer}>
           <View style={[styles.emptyIconCircle, { backgroundColor: colors.primaryLight }]}>
-            <Ionicons name="notifications-off-outline" size={48} color={colors.primary} />
+            <Icon name="notifications-off-outline" size={48} color={colors.primary} />
           </View>
           <Text style={[styles.emptyTitle, { color: colors.text }]}>No Notifications Yet</Text>
           <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>

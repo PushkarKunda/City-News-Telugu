@@ -10,11 +10,10 @@ import {
   TextInput,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useRouter } from 'expo-router';
 import { Image } from 'expo-image';
-import { Ionicons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
+import { Icon } from '@/components/ui/icons';
 
 import { useBookmarks, useRemoveBookmark } from '@/hooks/useEngagement';
 import { BookmarksSkeleton } from '@/components/ui/SkeletonScreens';
@@ -45,9 +44,7 @@ const CATEGORIES = [
 ];
 
 export default function MenuBookmarksScreen() {
-  const colorScheme = useAppColorScheme();
-  const isDark = colorScheme === 'dark';
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, isDark, scheme: colorScheme } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -178,7 +175,7 @@ export default function MenuBookmarksScreen() {
             activeOpacity={0.7}
             style={{ marginRight: 4 }}
           >
-            <Ionicons name="arrow-back" size={22} color={colors.text} />
+            <Icon name="arrow-back" size={22} color={colors.text} />
           </TouchableOpacity>
           <Text style={[styles.headerTitle, { color: colors.text }]}>
             Bookmarks ({filteredBookmarks.length})
@@ -191,7 +188,7 @@ export default function MenuBookmarksScreen() {
             onPress={() => router.push('/(tabs)/discover')}
             activeOpacity={0.7}
           >
-            <Ionicons name="search-outline" size={22} color={colors.text} />
+            <Icon name="search-outline" size={22} color={colors.text} />
           </TouchableOpacity>
         </View>
       </View>
@@ -207,7 +204,7 @@ export default function MenuBookmarksScreen() {
           <View style={[styles.searchInputContainer, {
             backgroundColor: isDark ? '#1A1A35' : '#EFF4FF'
           }]}>
-            <Ionicons
+            <Icon
               name="search"
               size={18}
               color={isDark ? 'rgba(148, 163, 184, 0.6)' : 'rgba(70, 69, 84, 0.6)'}
@@ -338,7 +335,7 @@ export default function MenuBookmarksScreen() {
                             ? 'rgba(70, 72, 212, 0.1)'
                             : 'rgba(255, 159, 10, 0.1)'
                         }]}>
-                          <Ionicons
+                          <Icon
                             name={item.contentType === 'news' ? 'newspaper-outline' : 'chatbubble-outline'}
                             size={12}
                             color={item.contentType === 'news' ? '#4648D4' : '#FF9F0A'}
@@ -357,7 +354,7 @@ export default function MenuBookmarksScreen() {
                         onPress={() => toggleBookmark(item.contentUid, item.contentType)}
                         activeOpacity={0.7}
                       >
-                        <Ionicons name="bookmark" size={20} color="#4648D4" />
+                        <Icon name="bookmark" size={20} color="#4648D4" />
                       </TouchableOpacity>
                     </View>
 
@@ -373,7 +370,7 @@ export default function MenuBookmarksScreen() {
 
                     <View style={styles.cardMetaRow}>
                       <View style={styles.metaItem}>
-                        <Ionicons
+                        <Icon
                           name="time-outline"
                           size={14}
                           color={isDark ? '#94A3B8' : '#464554'}
@@ -385,7 +382,7 @@ export default function MenuBookmarksScreen() {
                         </Text>
                       </View>
                       <View style={styles.metaItem}>
-                        <Ionicons
+                        <Icon
                           name="eye-outline"
                           size={14}
                           color={isDark ? '#94A3B8' : '#464554'}
@@ -409,7 +406,7 @@ export default function MenuBookmarksScreen() {
                 ? 'rgba(70, 72, 212, 0.15)'
                 : 'rgba(70, 72, 212, 0.08)'
             }]}>
-              <Ionicons name="bookmark-outline" size={48} color="#4648D4" />
+              <Icon name="bookmark-outline" size={48} color="#4648D4" />
             </View>
             <Text style={[styles.emptyTitle, { color: colors.text }]}>
               No Saved Items

@@ -9,14 +9,13 @@ import {
   DimensionValue,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter, usePathname } from 'expo-router'; // Added usePathname
-import { Colors } from '@/constants/Colors';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLanguagesList } from '@/hooks/useApi';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { SelectListSkeleton } from '@/components/ui/SkeletonScreens';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { usersApi } from '@/services/api';
 import { useAuthStore } from '@/store/authStore';
 import { useAppAlert } from '@/components/AppAlert';
@@ -48,9 +47,7 @@ function LanguageCard({
   marginRight,
   marginBottom,
 }: LanguageCardProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -96,7 +93,7 @@ function LanguageCard({
         {/* Selection Indicator */}
         {isSelected && (
           <View style={[styles.checkBadge, { backgroundColor: 'transparent' }]}>
-            <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+            <Icon name="checkmark-circle" size={20} color={colors.primary} />
           </View>
         )}
 
@@ -146,8 +143,7 @@ function LanguageCard({
 
 export default function LanguageScreen() {
   const { alert, AlertComponent } = useAppAlert();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const router = useRouter();
   const pathname = usePathname(); // ✅ Added
 
@@ -262,7 +258,7 @@ export default function LanguageScreen() {
       <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
         <View style={styles.errorContainer}>
-          <Ionicons name="alert-circle-outline" size={64} color={colors.textSecondary} />
+          <Icon name="alert-circle-outline" size={64} color={colors.textSecondary} />
           <Text style={[styles.errorText, { color: colors.text }]}>
             No languages available
           </Text>
@@ -391,7 +387,7 @@ export default function LanguageScreen() {
             ) : (
               <>
                 <Text style={styles.continueButtonText}>Continue</Text>
-                <Ionicons
+                <Icon
                   name="arrow-forward"
                   size={20}
                   color="#FFF"

@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   ViewStyle,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon, type IconName } from '@/components/ui/icons';
 import { Colors } from '@/constants/Colors';
 import { Spacing, BorderRadius } from '@/constants/Spacing';
 
@@ -16,8 +16,8 @@ interface InputProps extends TextInputProps {
   label?: string;
   error?: string;
   helperText?: string;
-  leftIcon?: keyof typeof MaterialIcons.glyphMap;
-  rightIcon?: keyof typeof MaterialIcons.glyphMap;
+  leftIcon?: IconName;
+  rightIcon?: IconName;
   onRightIconPress?: () => void;
   containerStyle?: ViewStyle;
   colorScheme?: 'light' | 'dark';
@@ -66,7 +66,7 @@ export function Input({
         ]}
       >
         {leftIcon && (
-          <MaterialIcons
+          <Icon
             name={leftIcon}
             size={20}
             color={colors.textTertiary}
@@ -94,7 +94,7 @@ export function Input({
             onPress={() => setIsPasswordVisible(!isPasswordVisible)}
             style={styles.rightIcon}
           >
-            <MaterialIcons
+            <Icon
               name={isPasswordVisible ? 'visibility' : 'visibility-off'}
               size={20}
               color={colors.textTertiary}
@@ -106,7 +106,7 @@ export function Input({
             style={styles.rightIcon}
             disabled={!onRightIconPress}
           >
-            <MaterialIcons
+            <Icon
               name={rightIcon}
               size={20}
               color={colors.textTertiary}

@@ -14,20 +14,17 @@ import {
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { StatusBar } from 'expo-status-bar';
 import { useAuthStore } from '@/store/authStore';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useAppAlert } from '@/components/AppAlert';
 import { getUserFacingError } from '@/services/api/client';
 
 export default function VerifyOTPScreen() {
   const router = useRouter();
   const { phone } = useLocalSearchParams<{ phone: string }>();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
 
   const { alert, AlertComponent } = useAppAlert();
   const verifyPhoneOTP = useAuthStore((state) => state.verifyPhoneOTP);
@@ -177,7 +174,7 @@ export default function VerifyOTPScreen() {
           onPress={handleBack}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={24} color={colors.primary} />
+          <Icon name="arrow-back" size={24} color={colors.primary} />
         </TouchableOpacity>
       </View>
 
@@ -194,7 +191,7 @@ export default function VerifyOTPScreen() {
 
             {/* Icon */}
             <View style={[styles.iconContainer, { backgroundColor: colors.primaryLight }]}>
-              <Feather name="shield" size={32} color={colors.primary} />
+              <Icon name="shield" size={32} color={colors.primary} />
             </View>
 
             {/* Title */}
@@ -254,7 +251,7 @@ export default function VerifyOTPScreen() {
                 ) : (
                   <>
                     <Text style={styles.buttonText}>Verify Code</Text>
-                    <Feather name="check" size={18} color="#fff" />
+                    <Icon name="check" size={18} color="#fff" />
                   </>
                 )}
               </Pressable>

@@ -15,10 +15,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
-import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '@/hooks/useTheme';
+import { Icon } from '@/components/ui/icons';
 import { Image } from 'expo-image';
-import { Colors } from '@/constants/Colors';
 import { Shadows } from '@/constants/Spacing';
 import { compressImage } from '@/services/image';
 import { uploadImageToSupabaseNews } from '@/services/supabase';
@@ -92,9 +91,7 @@ export function CreateArticleModal({
   languageCode = 'te',
 }: CreateArticleModalProps) {
   const insets = useSafeAreaInsets();
-  const colorScheme = useAppColorScheme();
-  const theme = colorScheme === 'dark' ? 'dark' : 'light';
-  const colors = Colors[theme];
+  const { colors } = useTheme();
   const { height: screenHeight } = useWindowDimensions();
 
   const rules = LENGTH_RULES[(languageCode ?? '').toLowerCase()] ?? LENGTH_RULES.te;
@@ -254,7 +251,7 @@ export function CreateArticleModal({
                 onPress={handleClose}
                 activeOpacity={0.7}
               >
-                <Ionicons name="close" size={24} color={colors.text} />
+                <Icon name="close" size={24} color={colors.text} />
               </TouchableOpacity>
               <Text style={[styles.headerTitle, { color: colors.text }]}>Create News Article</Text>
               <View style={styles.headerSpacer} />
@@ -268,7 +265,7 @@ export function CreateArticleModal({
               {/* Validation Alert */}
               {validationError ? (
                 <View style={styles.errorAlert}>
-                  <Ionicons name="alert-circle" size={18} color="#BA1A1A" />
+                  <Icon name="alert-circle" size={18} color="#BA1A1A" />
                   <Text style={styles.errorText}>{validationError}</Text>
                 </View>
               ) : null}
@@ -284,7 +281,7 @@ export function CreateArticleModal({
                       onPress={() => setShowImagePicker(!showImagePicker)}
                       activeOpacity={0.8}
                     >
-                      <Ionicons name="camera" size={18} color="#FFFFFF" />
+                      <Icon name="camera" size={18} color="#FFFFFF" />
                       <Text style={styles.changeCoverText}>Change Cover</Text>
                     </TouchableOpacity>
                   </View>
@@ -295,7 +292,7 @@ export function CreateArticleModal({
                     activeOpacity={0.7}
                   >
                     <View style={[styles.uploadIconWrapper, { backgroundColor: colors.primaryLight }]}>
-                      <Ionicons name="image-outline" size={24} color={colors.primary} />
+                      <Icon name="image-outline" size={24} color={colors.primary} />
                     </View>
                     <Text style={[styles.uploadCardMainText, { color: colors.primary }]}>Tap to upload image</Text>
                     <Text style={styles.uploadCardSubText}>Upload your own photo or pick a preset cover</Text>
@@ -315,7 +312,7 @@ export function CreateArticleModal({
                       {isUploadingCover ? (
                         <ActivityIndicator size="small" color={colors.primary} />
                       ) : (
-                        <Ionicons name="cloud-upload-outline" size={18} color={colors.primary} />
+                        <Icon name="cloud-upload-outline" size={18} color={colors.primary} />
                       )}
                       <Text style={[styles.uploadFromDeviceText, { color: colors.primary }]}>
                         {isUploadingCover ? 'Uploading image...' : 'Upload image from gallery'}
@@ -447,7 +444,7 @@ export function CreateArticleModal({
                   <Text style={[styles.dropdownText, { color: category ? colors.text : colors.textTertiary }]}>
                     {category || 'Select a category'}
                   </Text>
-                  <Ionicons name="chevron-down" size={16} color={colors.textTertiary} />
+                  <Icon name="chevron-down" size={16} color={colors.textTertiary} />
                 </TouchableOpacity>
               </View>
             </ScrollView>
@@ -480,7 +477,7 @@ export function CreateArticleModal({
                 <View style={[styles.pickerHeader, { borderBottomColor: colors.border }]}>
                   <Text style={[styles.pickerTitle, { color: colors.text }]}>Select Category</Text>
                   <TouchableOpacity onPress={() => setShowCategoryPicker(false)}>
-                    <Ionicons name="close" size={22} color={colors.text} />
+                    <Icon name="close" size={22} color={colors.text} />
                   </TouchableOpacity>
                 </View>
                 <ScrollView contentContainerStyle={styles.pickerOptionsList}>
@@ -511,7 +508,7 @@ export function CreateArticleModal({
                         {item}
                       </Text>
                       {category === item ? (
-                        <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+                        <Icon name="checkmark-circle" size={20} color={colors.primary} />
                       ) : null}
                     </TouchableOpacity>
                   ))}

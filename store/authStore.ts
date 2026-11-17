@@ -244,6 +244,7 @@ interface AuthState {
   linkGoogle: (idToken: string) => Promise<BackendLoginResponse>;
   linkPhone: (phoneNumber: string, otp: string) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   expireSession: () => Promise<void>;
 
   updateProfile: (updates: Partial<User>) => void;
@@ -912,6 +913,20 @@ export const useAuthStore = create<AuthState>()(
           }
         } catch {
           // Continue even if API fails
+        }
+      },
+
+      deleteAccount: async () => {
+        set({ isLoading: true, error: null });
+        try {
+          const currentUser = getAuth().currentUser;
+          if (currentUser) {
+            await currentUser.delete();
+          }
+        } catch (err: any) {
+          console.warn('[authStore] Firebase user deletion non-fatal:', err);
+        } finally {
+          await get().logout();
         }
       },
 

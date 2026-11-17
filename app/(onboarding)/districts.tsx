@@ -11,12 +11,12 @@ import {
   DimensionValue,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
+import { Icon } from '@/components/ui/icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { Colors } from '@/constants/Colors';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useDistrictsList } from '@/hooks/useApi';
+import { locationApi } from '@/services/api/location';
 import { usersApi } from '@/services/api';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { SelectListSkeleton } from '@/components/ui/SkeletonScreens';
@@ -50,9 +50,7 @@ function DistrictCard({
   marginRight,
   marginBottom,
 }: DistrictCardProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
 
   const handlePressIn = () => {
@@ -138,8 +136,7 @@ function DistrictCard({
 
 export default function DistrictsScreen() {
   const { alert, AlertComponent } = useAppAlert();
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors, scheme: colorScheme } = useTheme();
   const router = useRouter();
   const { state } = useLocalSearchParams<{ state?: string }>();
 
@@ -232,7 +229,7 @@ export default function DistrictsScreen() {
   // ─── Continue Handler ──────────────────────────────────────────────────────
 
   // FIXED: Store data locally, no API call
-  const handleContinue = () => {
+  const handleContinue = async () => {
     if (!selectedDistrict) {
       alert('District Required', 'Please select your district to continue.');
       return;
@@ -248,14 +245,24 @@ export default function DistrictsScreen() {
     const { setOnboardingData } = useAuthStore.getState();
     setOnboardingData({ district_id: matchedDistrict.backendId });
 
-    // Navigate to cities
-    router.push({
-      pathname: '/(onboarding)/cities',
-      params: {
-        state,
-        district: selectedDistrict,
-      },
-    });
+    // Only show city selection if cities are present for this district
+    try {
+      const cities = await locationApi.getCitiesByDistrict(matchedDistrict.backendId);
+      if (Array.isArray(cities) && cities.length > 0) {
+        router.push({
+          pathname: '/(onboarding)/cities',
+          params: {
+            state,
+            district: selectedDistrict,
+          },
+        });
+        return;
+      }
+    } catch {}
+
+    // No cities present for this district -> skip directly to interests
+    setOnboardingData({ city_id: null });
+    router.push('/(onboarding)/interests');
   };
 
   // ─── Filtered Districts ────────────────────────────────────────────────────
@@ -325,7 +332,7 @@ export default function DistrictsScreen() {
           onPress={() => router.back()}
           activeOpacity={0.7}
         >
-          <Ionicons name="arrow-back" size={24} color={colors.text} />
+          <Icon name="arrow-back" size={24} color={colors.text} />
         </TouchableOpacity>
 
         <Text
@@ -385,7 +392,7 @@ export default function DistrictsScreen() {
               },
             ]}
           >
-            <Ionicons
+            <Icon
               name="search-outline"
               size={20}
               color={colors.textSecondary}

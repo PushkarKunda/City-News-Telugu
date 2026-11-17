@@ -6,7 +6,7 @@ import {
   TouchableOpacityProps,
   ActivityIndicator,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Icon, type IconName } from '@/components/ui/icons';
 import { Colors } from '@/constants/Colors';
 import { BorderRadius, Shadows } from '@/constants/Spacing';
 
@@ -14,7 +14,7 @@ type IconButtonVariant = 'filled' | 'outlined' | 'ghost';
 type IconButtonSize = 'sm' | 'md' | 'lg';
 
 interface IconButtonProps extends TouchableOpacityProps {
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon: IconName;
   variant?: IconButtonVariant;
   size?: IconButtonSize;
   color?: string;
@@ -103,7 +103,7 @@ export function IconButton({
       {loading ? (
         <ActivityIndicator size="small" color={getIconColor()} />
       ) : (
-        <MaterialIcons name={icon} size={getIconSize()} color={getIconColor()} />
+        <Icon name={icon} size={getIconSize()} color={getIconColor()} />
       )}
     </TouchableOpacity>
   );

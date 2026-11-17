@@ -12,6 +12,7 @@ import {
   useWindowDimensions,
   AppState,
   AppStateStatus,
+  Platform,
 } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,7 +26,8 @@ import { useShortsScreen } from '@/hooks/useScreens';
 import { Advertisement } from '@/services/api/content';
 import { injectAdsIntoFeed, isAdvertisement } from '@/hooks/feedInjection';
 import { ShortsSkeleton } from '@/components/ui/SkeletonScreens';
-import { Ionicons } from '@expo/vector-icons';
+import BrandWatermark from '@/components/BrandWatermark';
+import { Icon } from '@/components/ui/icons';
 
 type ShortFeedItem = any;
 
@@ -53,39 +55,48 @@ function extractYouTubeId(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const raw = value.trim();
   if (!raw) return null;
+  // If it's a URL, extract from URL pattern first
+  const match = raw.match(YOUTUBE_URL_ID_PATTERN);
+  if (match) return match[1];
   if (YOUTUBE_ID_PATTERN.test(raw)) return raw;
-  // Handle IDs that were stored with a query/fragment suffix.
+  // Handle IDs that were stored with a query/fragment suffix
   const bare = raw.split(/[?#&]/)[0];
   if (YOUTUBE_ID_PATTERN.test(bare)) return bare;
-  const match = raw.match(YOUTUBE_URL_ID_PATTERN);
-  return match ? match[1] : null;
+  return null;
+}
+
+function isDirectVideoUrl(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  const lower = value.trim().toLowerCase();
+  return (
+    (lower.endsWith('.mp4') ||
+      lower.endsWith('.m3u8') ||
+      lower.endsWith('.mov') ||
+      lower.includes('.mp4?') ||
+      lower.includes('/video/')) &&
+    !lower.includes('youtu')
+  );
 }
 
 function resolveYouTubeId(item: any): string | null {
   if (!item) return null;
 
-  // User-uploaded shorts can expose their DB id as `video_id`; only trust a
-  // YouTube-specific field or a YouTube URL for those.
-  const candidates =
-    item.source === 'user'
-      ? [
-          item.youtube_video_id,
-          item.youtube_id,
-          item.youtubeId,
-          item.video_url,
-          item.youtube_url,
-          item.url,
-        ]
-      : [
-          item.video_id,
-          item.youtube_video_id,
-          item.youtube_id,
-          item.youtubeId,
-          item.videoId,
-          item.video_url,
-          item.youtube_url,
-          item.url,
-        ];
+  // Direct MP4 / HLS streams belong to the native player, not YouTube
+  if (item.video_url && isDirectVideoUrl(item.video_url)) {
+    return null;
+  }
+
+  // Prioritize explicit YouTube fields and URLs first, fallback to generic video_id
+  const candidates = [
+    item.youtube_video_id,
+    item.youtube_id,
+    item.youtubeId,
+    item.youtube_url,
+    item.video_url,
+    item.url,
+    item.videoId,
+    item.video_id,
+  ];
 
   for (const candidate of candidates) {
     const id = extractYouTubeId(candidate);
@@ -99,17 +110,10 @@ function isYouTubeItem(item: any): boolean {
   return resolveYouTubeId(item) !== null;
 }
 
-// ─── YouTube IFrame Player page ───────────────────────────────────────────────
-// One page for the whole screen. The native side switches videos with
-// `loadVideoById` instead of reloading YouTube for every swipe.
-//
-// YouTube requires embedded players to send a valid HTTP Referer. A WebView
-// page rendered from an in-memory HTML string sends no Referer by default,
-// which makes the embed fail with Error 153 ("video player configuration
-// error"). Giving the document a real HTTPS origin via `baseUrl`, matching
-// `playerVars.origin`, and an explicit referrer policy fixes that.
-const YOUTUBE_HOST_ORIGIN = 'https://hypernews.app';
-const YOUTUBE_HOST_REFERER = `${YOUTUBE_HOST_ORIGIN}/`;
+// ─── YouTube Direct Embed Player page ─────────────────────────────────────────
+// Loads the YouTube embed iframe directly with strict origin and postMessage API.
+// Does NOT rely on fragile client-side YT.Player initialization, eliminating init/SecurityErrors.
+const YOUTUBE_HOST_ORIGIN = 'https://com.hypernews.app';
 
 const YOUTUBE_PLAYER_HTML = `<!DOCTYPE html>
 <html>
@@ -117,116 +121,89 @@ const YOUTUBE_PLAYER_HTML = `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <style>
+    * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }
-    #player { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
-    #player iframe { width: 100% !important; height: 100% !important; border: 0; }
+    #player-frame { position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0; }
   </style>
 </head>
 <body>
-  <div id="player"></div>
+  <iframe
+    id="player-frame"
+    src="about:blank"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    referrerpolicy="strict-origin-when-cross-origin"
+    allowfullscreen>
+  </iframe>
   <script>
     (function () {
-      var player = null;
-      var playerReady = false;
-      var pendingVideoId = null;
-      var wantPlaying = true;
+      var iframe = document.getElementById('player-frame');
+      var currentId = null;
       var muted = false;
+      var wantPlaying = true;
 
       function post(payload) {
-        try { window.ReactNativeWebView.postMessage(JSON.stringify(payload)); } catch (e) {}
-      }
-
-      function applyAudio() {
-        if (!playerReady) return;
         try {
-          if (muted) {
-            player.mute();
-          } else {
-            player.unMute();
-            player.setVolume(100);
+          if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+            window.ReactNativeWebView.postMessage(JSON.stringify(payload));
           }
         } catch (e) {}
       }
 
       function loadVideo(id) {
         if (!id) return;
-        if (!playerReady || !player || !player.loadVideoById) {
-          pendingVideoId = id;
-          return;
-        }
-        pendingVideoId = null;
-        try {
-          player.loadVideoById({ videoId: id, startSeconds: 0 });
-          applyAudio();
-          if (wantPlaying) { player.playVideo(); } else { player.pauseVideo(); }
-        } catch (e) {
-          post({ type: 'error', code: 'load' });
-        }
+        currentId = id;
+        var muteParam = muted ? 1 : 0;
+        iframe.src = 'https://www.youtube.com/embed/' + id + '?autoplay=1&mute=' + muteParam + '&playsinline=1&controls=0&rel=0&modestbranding=1&loop=1&playlist=' + id + '&enablejsapi=1';
+        post({ type: 'ready', videoId: id });
+        post({ type: 'state', state: 1, videoId: id });
       }
 
       function setPlaying(shouldPlay) {
         wantPlaying = !!shouldPlay;
-        if (!playerReady) return;
         try {
-          if (wantPlaying) { player.playVideo(); } else { player.pauseVideo(); }
+          var func = wantPlaying ? 'playVideo' : 'pauseVideo';
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: '' }), '*');
         } catch (e) {}
       }
 
       function setMuted(isMuted) {
         muted = !!isMuted;
-        applyAudio();
+        try {
+          var func = muted ? 'mute' : 'unMute';
+          iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: '' }), '*');
+        } catch (e) {}
       }
 
       window.__ytLoadVideo = loadVideo;
       window.__ytSetPlaying = setPlaying;
       window.__ytSetMuted = setMuted;
 
-      window.onYouTubeIframeAPIReady = function () {
-        player = new YT.Player('player', {
-          width: '100%',
-          height: '100%',
-          playerVars: {
-            autoplay: 1,
-            controls: 0,
-            playsinline: 1,
-            rel: 0,
-            modestbranding: 1,
-            fs: 0,
-            iv_load_policy: 3,
-            disablekb: 1,
-            enablejsapi: 1,
-            origin: '${YOUTUBE_HOST_ORIGIN}'
-          },
-          events: {
-            onReady: function () {
-              playerReady = true;
-              applyAudio();
-              post({ type: 'ready' });
-              if (pendingVideoId) {
-                loadVideo(pendingVideoId);
-              } else {
-                setPlaying(wantPlaying);
-              }
-            },
-            onStateChange: function (event) {
-              post({ type: 'state', state: event.data });
-              // Shorts loop: restart from the beginning when a clip ends.
-              if (event.data === 0) {
-                try { player.seekTo(0, true); } catch (e) {}
-                if (wantPlaying) { try { player.playVideo(); } catch (e) {} }
-              }
-            },
-            onError: function (event) {
-              post({ type: 'error', code: event.data });
-            }
-          }
-        });
+      iframe.onload = function () {
+        if (currentId) {
+          post({ type: 'ready', videoId: currentId });
+          post({ type: 'state', state: 1, videoId: currentId });
+          if (wantPlaying) setPlaying(true);
+          setMuted(muted);
+        }
       };
 
-      var tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      tag.async = true;
-      document.head.appendChild(tag);
+      window.addEventListener('message', function (event) {
+        try {
+          var data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+          if (!data) return;
+          if (data.event === 'onReady') {
+            post({ type: 'ready', videoId: currentId });
+          } else if (data.event === 'onStateChange') {
+            post({ type: 'state', state: data.info, videoId: currentId });
+          } else if (data.event === 'onError') {
+            post({ type: 'error', code: data.info, videoId: currentId });
+          } else if (data.info && typeof data.info.playerState === 'number') {
+            post({ type: 'state', state: data.info.playerState, videoId: currentId });
+          }
+        } catch (e) {}
+      });
+
+      post({ type: 'api_ready' });
     })();
   </script>
 </body>
@@ -234,8 +211,7 @@ const YOUTUBE_PLAYER_HTML = `<!DOCTYPE html>
 
 const YOUTUBE_SOURCE = {
   html: YOUTUBE_PLAYER_HTML,
-  baseUrl: YOUTUBE_HOST_REFERER,
-  headers: { Referer: YOUTUBE_HOST_REFERER },
+  baseUrl: YOUTUBE_HOST_ORIGIN,
 };
 
 const YOUTUBE_ERROR_MESSAGES: Record<string, string> = {
@@ -247,6 +223,7 @@ const YOUTUBE_ERROR_MESSAGES: Record<string, string> = {
   '153': 'YouTube rejected the embedded player request. Tap Retry or open the video in YouTube.',
   load: 'The video could not be loaded.',
   player: 'The player could not be loaded.',
+  init: 'The player could not be initialized.',
 };
 
 // ─── Ad Card ──────────────────────────────────────────────────────────────────
@@ -277,9 +254,10 @@ ShortAdCard.displayName = 'ShortAdCard';
 const YouTubeThumbCard = React.memo(({ item, videoId, isActive, itemHeight, onTogglePlay }: {
   item: any; videoId: string | null; isActive: boolean; itemHeight: number; onTogglePlay: () => void;
 }) => {
+  const insets = useSafeAreaInsets();
   const thumbnailUri =
     item.thumbnail_url ||
-    (videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : '');
+    (videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : '');
 
   return (
     <View style={[styles.itemContainer, { height: itemHeight }]}>
@@ -293,7 +271,7 @@ const YouTubeThumbCard = React.memo(({ item, videoId, isActive, itemHeight, onTo
         />
       ) : (
         <View style={[StyleSheet.absoluteFillObject, styles.thumbnailFallback]}>
-          <Ionicons name="logo-youtube" size={48} color="#333" />
+          <Icon name="logo-youtube" size={48} color="#333" />
         </View>
       )}
       <View style={styles.thumbnailDimmer} />
@@ -308,9 +286,15 @@ const YouTubeThumbCard = React.memo(({ item, videoId, isActive, itemHeight, onTo
       )}
 
       <View style={styles.ytCardBadge} pointerEvents="none">
-        <Ionicons name="logo-youtube" size={12} color="#FFF" />
+        <Icon name="logo-youtube" size={12} color="#FFF" />
         <Text style={styles.ytCardBadgeText}>YouTube</Text>
       </View>
+
+      <BrandWatermark
+        corner="top-right"
+        size={84}
+        style={{ top: Math.max(insets.top + 12, 52), right: 12 }}
+      />
     </View>
   );
 }, (prev, next) => (
@@ -325,12 +309,19 @@ YouTubeThumbCard.displayName = 'YouTubeThumbCard';
 const NativeVideoItem = React.memo(({ item, isActive, isFocused, appState, shouldLoad, itemHeight }: {
   item: any; isActive: boolean; isFocused: boolean; appState: AppStateStatus; shouldLoad: boolean; itemHeight: number;
 }) => {
+  const insets = useSafeAreaInsets();
   const [progress, setProgress] = useState(0);
   const trackFiredRef = useRef(false);
   const playing = isActive && isFocused && appState === 'active';
 
+  const rawVideoUri = isDirectVideoUrl(item?.video_url)
+    ? item.video_url
+    : isDirectVideoUrl(item?.image_url)
+      ? item.image_url
+      : null;
+
   const player = useVideoPlayer(
-    playing && (item.video_url || item.image_url) ? { uri: item.video_url || item.image_url } : null,
+    playing && rawVideoUri ? { uri: rawVideoUri } : null,
     (p) => { p.loop = true; p.muted = false; p.staysActiveInBackground = false; }
   );
 
@@ -395,6 +386,11 @@ const NativeVideoItem = React.memo(({ item, isActive, isFocused, appState, shoul
           </View>
         </View>
       )}
+      <BrandWatermark
+        corner="top-right"
+        size={84}
+        style={{ top: Math.max(insets.top + 12, 52), right: 12 }}
+      />
     </View>
   );
 }, (prev, next) => (
@@ -464,6 +460,7 @@ export default function ShortsScreen() {
 
   // ── Shared YouTube player state ──────────────────────────────────────────
   const youTubeWebViewRef = useRef<any>(null);
+  const [apiReady, setApiReady] = useState(false);
   const [ytReady, setYtReady] = useState(false);
   const [ytError, setYtError] = useState<string | null>(null);
   const [ytPlayerState, setYtPlayerState] = useState<number>(-1);
@@ -521,7 +518,12 @@ export default function ShortsScreen() {
     } catch {
       return;
     }
-    if (payload?.type === 'ready') {
+    if (payload?.type === 'api_ready') {
+      setApiReady(true);
+      if (activeVideoId) {
+        injectYouTube(`window.__ytLoadVideo && window.__ytLoadVideo(${JSON.stringify(activeVideoId)});`);
+      }
+    } else if (payload?.type === 'ready') {
       setYtReady(true);
       setYtError(null);
       setYtPlayerState(-1);
@@ -531,27 +533,28 @@ export default function ShortsScreen() {
       ytPlayerStateRef.current = nextState;
       setYtPlayerState(nextState);
     } else if (payload?.type === 'error') {
-      const key = String(payload.code);
-      let message = YOUTUBE_ERROR_MESSAGES[key] ?? 'This video cannot be played here.';
-      // In development, surface the ID that failed so a misclassified feed
-      // item is easy to spot (Error 2 means the ID itself is malformed).
-      if (__DEV__ && key === '2' && activeVideoId) {
-        message = `${message} (ID: ${activeVideoId})`;
+      if (!payload.videoId || payload.videoId === activeVideoId) {
+        const key = String(payload.code ?? '');
+        const message = YOUTUBE_ERROR_MESSAGES[key] || 'The video owner does not permit in-app embedding.';
+        setYtError(message);
       }
-      setYtError(message);
     }
-  }, [activeVideoId]);
+  }, [activeVideoId, injectYouTube]);
 
   const retryYouTube = useCallback(() => {
     setYtError(null);
-    setYtReady(false);
-    setYtPlayerState(-1);
-    ytPlayerStateRef.current = -1;
-    setYtPaused(false);
-    try {
-      youTubeWebViewRef.current?.reload();
-    } catch {}
-  }, []);
+    if (activeVideoId) {
+      injectYouTube(`window.__ytLoadVideo && window.__ytLoadVideo(${JSON.stringify(activeVideoId)});`);
+    } else {
+      setYtReady(false);
+      setYtPlayerState(-1);
+      ytPlayerStateRef.current = -1;
+      setYtPaused(false);
+      try {
+        youTubeWebViewRef.current?.reload();
+      } catch {}
+    }
+  }, [activeVideoId, injectYouTube]);
 
   const openActiveOnYouTube = useCallback(() => {
     if (!activeVideoId) return;
@@ -559,25 +562,22 @@ export default function ShortsScreen() {
   }, [activeVideoId]);
 
   const handleTogglePlay = useCallback(() => {
-    // If the embed isn't actually playing (autoplay was blocked, video ended,
-    // or it is paused), a tap should start it. Otherwise it pauses.
     if (ytPlayerStateRef.current !== 1) {
       setYtPaused(false);
       injectYouTube('window.__ytSetPlaying && window.__ytSetPlaying(true);');
     } else {
       setYtPaused(true);
+      injectYouTube('window.__ytSetPlaying && window.__ytSetPlaying(false);');
     }
   }, [injectYouTube]);
 
   // Load the settled video into the shared player. We intentionally do not
   // switch while scrolling, so fast swipes don't hammer the iframe API.
   useEffect(() => {
-    if (!ytReady || !activeVideoId || isScrolling) return;
-    // Any error on the card belongs to the previous video; clear it so a
-    // restricted clip doesn't leave a permanent error on every later short.
+    if (!activeVideoId || isScrolling) return;
     setYtError(null);
     injectYouTube(`window.__ytLoadVideo && window.__ytLoadVideo(${JSON.stringify(activeVideoId)});`);
-  }, [activeVideoId, isScrolling, ytReady, injectYouTube]);
+  }, [activeVideoId, isScrolling, apiReady, injectYouTube]);
 
   // Play only while the short is actually on screen and the app is awake.
   useEffect(() => {
@@ -661,7 +661,7 @@ export default function ShortsScreen() {
   if (isErrorShorts || shortsFeed.length === 0) {
     return (
       <View style={styles.darkLoaderContainer}>
-        <Ionicons name="videocam-off-outline" size={56} color="#666" />
+        <Icon name="videocam-off-outline" size={56} color="#666" />
         <Text style={styles.emptyTitle}>
           {isErrorShorts ? 'Failed to load shorts' : 'No shorts available'}
         </Text>
@@ -671,7 +671,7 @@ export default function ShortsScreen() {
             : 'Check back later for new video shorts.'}
         </Text>
         <TouchableOpacity style={styles.retryButton} onPress={() => refetchShorts()}>
-          <Ionicons name="refresh" size={18} color="#FFF" />
+          <Icon name="refresh" size={18} color="#FFF" />
           <Text style={styles.retryButtonText}>Retry</Text>
         </TouchableOpacity>
       </View>
@@ -734,6 +734,13 @@ export default function ShortsScreen() {
             allowsInlineMediaPlayback
             allowsFullscreenVideo={false}
             setSupportMultipleWindows={false}
+            mixedContentMode="always"
+            androidLayerType="hardware"
+            onLoadEnd={() => {
+              if (activeVideoId) {
+                injectYouTube(`window.__ytLoadVideo && window.__ytLoadVideo(${JSON.stringify(activeVideoId)});`);
+              }
+            }}
             onMessage={handleYouTubeMessage}
             onError={() => setYtError(YOUTUBE_ERROR_MESSAGES.player)}
           />
@@ -744,9 +751,16 @@ export default function ShortsScreen() {
         <View style={StyleSheet.absoluteFillObject} pointerEvents="box-none">
           {/* YouTube badge */}
           <View style={[styles.ytTopBadge, { top: insets.top + 12 }]} pointerEvents="none">
-            <Ionicons name="logo-youtube" size={13} color="#FFF" />
+            <Icon name="logo-youtube" size={13} color="#FFF" />
             <Text style={styles.ytTopBadgeText}>YouTube</Text>
           </View>
+
+          {/* Brand watermark stays visible above the shared player */}
+          <BrandWatermark
+            corner="top-right"
+            size={84}
+            style={{ top: insets.top + 12, right: 12 }}
+          />
 
           {/* Right-side actions */}
           <View style={[styles.ytSideActions, { bottom: insets.bottom + 84 }]}>
@@ -757,7 +771,7 @@ export default function ShortsScreen() {
               accessibilityRole="button"
               accessibilityLabel={ytMuted ? 'Unmute video' : 'Mute video'}
             >
-              <Ionicons name={ytMuted ? 'volume-mute' : 'volume-high'} size={20} color="#FFF" />
+              <Icon name={ytMuted ? 'volume-mute' : 'volume-high'} size={20} color="#FFF" />
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.ytActionBtn}
@@ -766,7 +780,7 @@ export default function ShortsScreen() {
               accessibilityRole="button"
               accessibilityLabel="Open in YouTube"
             >
-              <Ionicons name="open-outline" size={20} color="#FFF" />
+              <Icon name="open-outline" size={20} color="#FFF" />
             </TouchableOpacity>
           </View>
 
@@ -800,7 +814,7 @@ export default function ShortsScreen() {
           {showPausedIcon && (
             <View style={styles.ytPausedOverlay} pointerEvents="none">
               <View style={styles.ytPausedCircle}>
-                <Ionicons name="play" size={34} color="#FFF" />
+                <Icon name="play" size={34} color="#FFF" />
               </View>
             </View>
           )}
@@ -809,7 +823,7 @@ export default function ShortsScreen() {
           {ytError && (
             <View style={styles.ytErrorWrap} pointerEvents="box-none">
               <View style={styles.ytErrorCard}>
-                <Ionicons name="alert-circle-outline" size={30} color="#F59E0B" />
+                <Icon name="alert-circle-outline" size={30} color="#F59E0B" />
                 <Text style={styles.ytErrorTitle}>Can't play this video here</Text>
                 <Text style={styles.ytErrorText}>{ytError}</Text>
                 <View style={styles.ytErrorActions}>
@@ -818,7 +832,7 @@ export default function ShortsScreen() {
                     activeOpacity={0.85}
                     onPress={openActiveOnYouTube}
                   >
-                    <Ionicons name="logo-youtube" size={16} color="#FFF" />
+                    <Icon name="logo-youtube" size={16} color="#FFF" />
                     <Text style={styles.ytErrorPrimaryText}>Open in YouTube</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -826,7 +840,7 @@ export default function ShortsScreen() {
                     activeOpacity={0.85}
                     onPress={retryYouTube}
                   >
-                    <Ionicons name="refresh" size={16} color="#FFF" />
+                    <Icon name="refresh" size={16} color="#FFF" />
                     <Text style={styles.ytErrorSecondaryText}>Retry</Text>
                   </TouchableOpacity>
                 </View>

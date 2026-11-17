@@ -1,27 +1,16 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  useWindowDimensions,
-  Animated,
-  ViewToken,
-  Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, useWindowDimensions, Animated, ViewToken, ActivityIndicator } from 'react-native';
+import { haptics } from '@/utils/haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Ionicons } from '@expo/vector-icons';
-import * as Haptics from 'expo-haptics';
+import { Icon } from '@/components/ui/icons';
 import { useCategoryNews } from '@/hooks/useNews';
 import { useBookmarks } from '@/hooks/useEngagement';
 import { FeedItem } from '@/services/api/news';
 import { ImmersiveFeedCard } from '@/components/ImmersiveNewsCard';
 import { FeedSkeleton } from '@/components/ui/SkeletonScreens';
-import { Colors } from '@/constants/Colors';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 import { useImmersiveChrome } from '@/hooks/useImmersiveChrome';
 import { useAuthStore } from '@/store/authStore';
 import { useShallow } from 'zustand/react/shallow';
@@ -31,6 +20,8 @@ import { DistrictPickerModal, SelectedDistrictPayload } from '@/components/Distr
 import { CategoryExplorerModal } from '@/components/CategoryExplorerModal';
 import { FontSizeModal } from '@/components/FontSizeModal';
 import { useHomeScreen } from '@/hooks/useScreens';
+import { useHomeRefreshStore } from '@/store/homeRefreshStore';
+import { useAppAlert } from '@/components/AppAlert';
 import { usersApi } from '@/services/api/users';
 import { PollItem, normalizePolls } from '@/services/api/polls';
 import { interleaveFeed } from '@/utils/feedInterleaver';
@@ -41,23 +32,24 @@ type CategoryId = typeof FOR_YOU_ID | number;
 const HOME_SCREEN_PARAMS = { limit: 50 };
 
 export default function HomeScreen() {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
-  const isDark = colorScheme === 'dark';
+  const { colors, isDark, scheme: colorScheme } = useTheme();
   const router = useRouter();
 
   // Fine-grained primitive & shallow selectors to prevent unnecessary re-renders
   const userDistrict = useAuthStore((s) => s.user?.district);
   const userState = useAuthStore((s) => s.user?.state);
+  const userCity = useAuthStore((s) => s.user?.city_name || (s.user as any)?.city);
   const prefDistrictName = useAuthStore((s) => s.cachedPreferences?.district_name);
   const prefStateName = useAuthStore((s) => s.cachedPreferences?.state_name);
-  const prefStateId = useAuthStore((s) => s.cachedPreferences?.state_id ?? 1);
-  const prefLanguageId = useAuthStore((s) => s.cachedPreferences?.language_id ?? 1);
-  const prefCategoryIds = useAuthStore(useShallow((s) => s.cachedPreferences?.category_ids ?? null));
+  const prefCityName = useAuthStore((s) => s.cachedPreferences?.city_name);
+  const prefStateId = useAuthStore((s) => s.cachedPreferences?.state_id ?? s.user?.state_id ?? 1);
+  const prefLanguageId = useAuthStore((s) => s.cachedPreferences?.language_id ?? s.user?.language_id ?? 1);
   const updateCachedPreferences = useAuthStore((s) => s.updateCachedPreferences);
+  const updateProfileLocal = useAuthStore((s) => s.updateProfileLocal);
 
   const currentDistrictName = prefDistrictName || userDistrict;
   const currentStateName = prefStateName || userState;
+  const currentCityName = prefCityName !== undefined ? prefCityName : (userCity || null);
 
   const { height: screenHeight } = useWindowDimensions();
 
@@ -78,6 +70,16 @@ export default function HomeScreen() {
   const [activeCommentUid, setActiveCommentUid] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const flatListRef = useRef<FlatList>(null);
+
+  // ─── Home refresh coordination ────────────────────────────────────────
+  // The tab bar bumps this id when Home is tapped while already focused.
+  const refreshRequestId = useHomeRefreshStore((s) => s.refreshRequestId);
+  const { alert, AlertComponent } = useAppAlert();
+  const [isManualRefreshing, setIsManualRefreshing] = useState(false);
+  // Ref mutation is synchronous, so a second tap in the same frame cannot
+  // start a duplicate refresh before React re-renders.
+  const refreshInFlightRef = useRef(false);
+  const handleRefreshRef = useRef<() => Promise<void>>(async () => {});
 
   const params = useLocalSearchParams<{ categoryId?: string }>();
 
@@ -114,6 +116,16 @@ export default function HomeScreen() {
   );
   const forYouFeed = homeScreenData?.feed;
 
+  // If a refresh removes or deactivates the open category, fall back to the
+  // For You tab instead of leaving the header without a selected tab.
+  useEffect(() => {
+    if (typeof activeCategory !== 'number' || !homeScreenData?.categories) return;
+    const stillAvailable = homeScreenData.categories.some(
+      (category) => category.id === activeCategory && category.is_active
+    );
+    if (!stillAvailable) setActiveCategory(FOR_YOU_ID);
+  }, [activeCategory, homeScreenData?.categories]);
+
   // Category tab news (pure news only, no ads)
   const {
     data: categoryNewsData = [],
@@ -125,15 +137,77 @@ export default function HomeScreen() {
     typeof activeCategory === 'number' ? activeCategory : null
   );
 
-  const isRefreshing = isRefetchingHomeScreen || isRefetchingCategoryNews;
+  const isRefreshing =
+    isManualRefreshing || isRefetchingHomeScreen || isRefetchingCategoryNews;
 
-  const handleRefresh = useCallback(() => {
-    if (activeCategory === FOR_YOU_ID) {
-      refetchHomeScreen();
-    } else {
-      refetchCategoryNews();
+  /**
+   * Reloads everything the Home screen renders.
+   *
+   * The aggregate `/screens/home` query already returns categories, active
+   * polls, the For You feed, bookmarks and preferences, and `useHomeScreen`
+   * re-seeds each of those caches when the response arrives. When a category
+   * tab is open we also refresh that tab's articles so the visible feed
+   * updates immediately.
+   *
+   * The in-flight ref makes this safe to call from repeated taps (or a tap
+   * during a pull-to-refresh): concurrent callers are ignored, never queued,
+   * so no duplicate API calls are made.
+   */
+  const handleRefresh = useCallback(async () => {
+    if (refreshInFlightRef.current) return;
+
+    refreshInFlightRef.current = true;
+    setIsManualRefreshing(true);
+
+    const showFailureAlert = () => {
+      alert.error('Refresh failed', 'Unable to load the latest news. Please check your connection and try again.', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Retry', onPress: () => { void handleRefreshRef.current(); } },
+        ]);
+    };
+
+    try {
+      // `cancelRefetch: false` reuses an already-running request instead of
+      // cancelling and restarting it, so a focus-triggered background fetch
+      // cannot turn one refresh into two network calls.
+      const [homeResult, categoryResult] = await Promise.all([
+        refetchHomeScreen({ cancelRefetch: false }),
+        activeCategory === FOR_YOU_ID
+          ? Promise.resolve(null)
+          : refetchCategoryNews({ cancelRefetch: false }),
+      ]);
+
+      const sectionErrors = Object.keys(homeResult.data?.errors ?? {});
+      const homeFailed =
+        homeResult.isError || Boolean(homeResult.data?.errors?.feed);
+      const categoryFailed = Boolean(categoryResult?.isError);
+
+      if (homeFailed || categoryFailed) {
+        showFailureAlert();
+      } else if (sectionErrors.length > 0) {
+        alert.warning('Partly updated', 'Some sections could not be refreshed. Pull down to try again.');
+      }
+    } catch (error) {
+      console.warn('[Home] Refresh failed:', error);
+      showFailureAlert();
+    } finally {
+      refreshInFlightRef.current = false;
+      setIsManualRefreshing(false);
     }
-  }, [activeCategory, refetchHomeScreen, refetchCategoryNews]);
+  }, [activeCategory, refetchHomeScreen, refetchCategoryNews, alert]);
+
+  // Keep the latest callback reachable from effects, list handlers and the
+  // alert's Retry button without re-triggering refreshes on re-render.
+  handleRefreshRef.current = handleRefresh;
+
+  // A double tap on the Home tab while already on Home asks for a refresh.
+  // Requests raised before this screen mounted are skipped by seeding the ref.
+  const lastHandledRefreshRequestRef = useRef(refreshRequestId);
+  useEffect(() => {
+    if (refreshRequestId === lastHandledRefreshRequestRef.current) return;
+    lastHandledRefreshRequestRef.current = refreshRequestId;
+    void handleRefreshRef.current();
+  }, [refreshRequestId]);
 
   // Bookmarks - used to show filled/outline bookmark icon
   const { data: rawNewsBookmarks = [] } = useBookmarks('news', false);
@@ -264,31 +338,74 @@ export default function HomeScreen() {
 
   const handleSelectDistrict = useCallback(
     async (item: SelectedDistrictPayload) => {
-      // 1. Immediately update local state/cache so header reflects new district with 0 delay
+      // 1. Immediately update both cached preferences and user profile locally so UI reflects change with 0 delay
       updateCachedPreferences({
         state_id: item.stateId,
         state_name: item.stateName,
         district_id: item.districtId,
         district_name: item.districtName,
+        city_id: item.cityId ?? null,
+        city_name: item.cityName ?? null,
       });
 
-      // 2. Persist to backend in background
+      updateProfileLocal({
+        state_id: item.stateId,
+        state_name: item.stateName,
+        state: item.stateName,
+        district_id: item.districtId,
+        district_name: item.districtName,
+        district: item.districtName,
+        city_id: item.cityId ?? null,
+        city_name: item.cityName ?? null,
+      });
+
+      // Gather safe category_ids and language_id
+      const cachedPrefs = useAuthStore.getState().cachedPreferences;
+      const userObj = useAuthStore.getState().user;
+      const validCategoryIds: number[] =
+        Array.isArray(cachedPrefs?.category_ids) && cachedPrefs.category_ids.length > 0
+          ? cachedPrefs.category_ids
+          : Array.isArray(cachedPrefs?.categories) && cachedPrefs.categories.length > 0
+            ? cachedPrefs.categories.map((c: any) => c.id ?? c.category_id).filter(Boolean)
+            : Array.isArray(userObj?.category_ids) && userObj.category_ids.length > 0
+              ? userObj.category_ids
+              : [1, 2, 3, 4];
+      const safeLanguageId = cachedPrefs?.language_id ?? userObj?.language_id ?? 1;
+
+      // 2. Persist to backend and wait for confirmation BEFORE refetching
       try {
-        await usersApi.updatePreferences({
-          state_id: item.stateId,
-          district_id: item.districtId,
-          city_id: null,
-          language_id: prefLanguageId,
-          category_ids: prefCategoryIds,
-        });
-      } catch {
-        // Preference sync is best-effort; the feed refetch below still runs.
+        const [updatedPrefs] = await Promise.all([
+          usersApi.updatePreferences({
+            state_id: item.stateId,
+            district_id: item.districtId,
+            city_id: item.cityId ?? null,
+            language_id: safeLanguageId,
+            category_ids: validCategoryIds,
+          }),
+          usersApi.updateMe({
+            state_id: item.stateId,
+            district_id: item.districtId,
+            city_id: item.cityId ?? null,
+          }).catch((err) => {
+            console.warn('[handleSelectDistrict] updateMe non-fatal:', err);
+            return null;
+          }),
+        ]);
+
+        if (updatedPrefs) {
+          updateCachedPreferences(updatedPrefs);
+        }
+      } catch (prefErr: any) {
+        console.error(
+          '[handleSelectDistrict] Failed to update preferences:',
+          prefErr?.response?.data || prefErr?.message || prefErr
+        );
       }
 
-      // 3. Refetch the feed to load local news for newly selected district
+      // 3. Refetch the feed to load local news for newly selected district AFTER server has persisted
       void refetchHomeScreen();
     },
-    [prefLanguageId, prefCategoryIds, updateCachedPreferences, refetchHomeScreen]
+    [updateCachedPreferences, updateProfileLocal, refetchHomeScreen]
   );
 
   const handleOpenComments = useCallback((uid: string) => {
@@ -298,6 +415,15 @@ export default function HomeScreen() {
   const handleCloseComments = useCallback(() => {
     setActiveCommentUid(null);
   }, []);
+
+  const handleOpenArticle = useCallback(
+    (uid: string, type: 'news' | 'post') => {
+      if (!uid) return;
+      const path = type === 'post' ? `/posts/${uid}` : `/news/${uid}`;
+      router.push(path as any);
+    },
+    [router]
+  );
 
   const lastActiveIndexRef = useRef(0);
 
@@ -321,9 +447,7 @@ export default function HomeScreen() {
         if (nextIndex !== lastActiveIndexRef.current) {
           lastActiveIndexRef.current = nextIndex;
           setActiveIndex(nextIndex);
-          if (Platform.OS !== 'web') {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          }
+          haptics.tap();
           // Auto-hide header and footer when the user swipes to another card.
           // Guarded against spurious viewability callbacks so the chrome is
           // never hidden immediately after the user taps to reveal it.
@@ -351,11 +475,12 @@ export default function HomeScreen() {
           isBookmarked={isBookmarked}
           isActive={isActive}
           onOpenComments={handleOpenComments}
+          onOpenArticle={handleOpenArticle}
           onToggleUI={handleToggleUI}
         />
       );
     },
-    [scrollHeight, bookmarkedNewsUids, activeIndex, handleOpenComments, handleToggleUI]
+    [scrollHeight, bookmarkedNewsUids, activeIndex, handleOpenComments, handleOpenArticle, handleToggleUI]
   );
 
   const keyExtractor = useCallback((item: FeedItem, index: number) => {
@@ -363,8 +488,8 @@ export default function HomeScreen() {
       (item.data as any)?.news_uid ||
       (item.data as any)?.post_uid ||
       (item.data as any)?.poll_uid ||
-      (item.data as any)?.id ||
-      (item.data as any)?.ad_id;
+      (item.data as any)?.ad_id ||
+      (item.data as any)?.id;
     return uid ? `${item.type}-${uid}` : `${item.type}-${index}`;
   }, []);
 
@@ -473,19 +598,29 @@ export default function HomeScreen() {
               activeOpacity={0.7}
               onPress={() => setIsDistrictModalVisible(true)}
             >
-              <Ionicons
+              <Icon
                 name="location-sharp"
                 size={12}
                 color={isDark ? '#818CF8' : colors.primary}
               />
-              <Text style={[styles.locationText, { color: colors.textSecondary }]}>
+              <Text
+                style={[styles.locationText, { color: colors.textSecondary }]}
+                numberOfLines={1}
+                ellipsizeMode="tail"
+              >
                 {(() => {
+                  if (currentCityName && currentDistrictName) {
+                    if (currentCityName.trim().toLowerCase() === currentDistrictName.trim().toLowerCase()) {
+                      return `${currentDistrictName.toUpperCase()}, ${currentStateName?.toUpperCase() ?? ''}`;
+                    }
+                    return `${currentCityName.toUpperCase()}, ${currentDistrictName.toUpperCase()}`;
+                  }
                   if (currentDistrictName) return `${currentDistrictName.toUpperCase()}, ${currentStateName?.toUpperCase() ?? ''}`;
                   if (currentStateName) return currentStateName.toUpperCase();
                   return 'SELECT LOCATION';
                 })()}
               </Text>
-              <Ionicons
+              <Icon
                 name="chevron-down"
                 size={11}
                 color={colors.textTertiary}
@@ -505,7 +640,7 @@ export default function HomeScreen() {
             ]}
             onPress={() => router.push('/(tabs)/notifications')}
           >
-            <Ionicons
+            <Icon
               name="notifications-outline"
               size={22}
               color={colors.text}
@@ -541,16 +676,41 @@ export default function HomeScreen() {
                 },
               ]}
               onPress={() => {
-                if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                haptics.tap();
                 setIsCategoryModalVisible(true);
               }}
               activeOpacity={0.8}
             >
-              <Ionicons name="grid-outline" size={16} color={colors.textSecondary} />
+              <Icon name="grid-outline" size={16} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>
         </View>
       </Animated.View>
+
+      {/* Refresh feedback: keeps the current feed visible while new content
+          loads, instead of falling back to the initial skeleton. */}
+      {isManualRefreshing && (
+        <View
+          pointerEvents="none"
+          style={[styles.refreshPillWrap, { top: totalHeaderHeight + 12 }]}
+        >
+          <View
+            style={[
+              styles.refreshPill,
+              {
+                backgroundColor: isDark ? 'rgba(24, 24, 34, 0.96)' : 'rgba(255, 255, 255, 0.97)',
+                borderColor: colors.border,
+                shadowColor: isDark ? '#000000' : '#4648D4',
+              },
+            ]}
+          >
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.refreshPillText, { color: colors.text }]}>
+              Refreshing latest news…
+            </Text>
+          </View>
+        </View>
+      )}
 
       {/* ── Feed ────────────────────────────────────────────────────── */}
       <View
@@ -566,7 +726,7 @@ export default function HomeScreen() {
           <FeedSkeleton colorScheme={colorScheme ?? 'light'} />
         ) : isError ? (
           <View style={styles.centered}>
-            <Ionicons
+            <Icon
               name="alert-circle-outline"
               size={48}
               color="#EF4444"
@@ -583,7 +743,7 @@ export default function HomeScreen() {
                 onPress={handleRefresh}
                 activeOpacity={0.8}
               >
-                <Ionicons name="refresh" size={16} color="#FFF" />
+                <Icon name="refresh" size={16} color="#FFF" />
                 <Text style={styles.actionBtnText}>Try Again</Text>
               </TouchableOpacity>
               {categoriesData.length > 0 && (
@@ -613,7 +773,7 @@ export default function HomeScreen() {
           </View>
         ) : feedItems.length === 0 ? (
           <View style={styles.centered}>
-            <Ionicons
+            <Icon
               name="newspaper-outline"
               size={48}
               color={colors.textTertiary}
@@ -630,7 +790,7 @@ export default function HomeScreen() {
                 onPress={handleRefresh}
                 activeOpacity={0.8}
               >
-                <Ionicons name="refresh" size={16} color="#FFF" />
+                <Icon name="refresh" size={16} color="#FFF" />
                 <Text style={styles.actionBtnText}>Refresh</Text>
               </TouchableOpacity>
               {categoriesData.length > 0 && (
@@ -702,6 +862,7 @@ export default function HomeScreen() {
           visible={isDistrictModalVisible}
           onClose={() => setIsDistrictModalVisible(false)}
           currentDistrictName={currentDistrictName}
+          currentCityName={currentCityName}
           currentStateId={prefStateId}
           onSelectDistrict={handleSelectDistrict}
           onOpenAdvancedSettings={() => router.push('/(tabs)/settings-location')}
@@ -734,6 +895,8 @@ export default function HomeScreen() {
           onClose={closeFontModal}
         />
       )}
+
+      {AlertComponent}
     </View>
   );
 }
@@ -744,6 +907,30 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  refreshPillWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    zIndex: 90,
+  },
+  refreshPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    elevation: 5,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+  },
+  refreshPillText: {
+    fontSize: 12,
+    fontFamily: 'Poppins_600SemiBold',
+  },
   animatedHeader: {
     position: 'absolute',
     top: 0,

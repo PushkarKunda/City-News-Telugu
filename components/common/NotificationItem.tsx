@@ -1,10 +1,9 @@
 import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
-import { Colors } from '@/constants/Colors';
+import { Icon } from '@/components/ui/icons';
 import { Notification } from '@/services/api/notifications';
 import { formatTimeAgo } from '@/utils/formatters';
-import { useAppColorScheme } from '@/hooks/useAppColorScheme';
+import { useTheme } from '@/hooks/useTheme';
 
 interface NotificationItemProps {
   notification: Notification;
@@ -30,8 +29,7 @@ const getColorForType = (type: string, colors: any) => {
 };
 
 export function NotificationItem({ notification, onPress }: NotificationItemProps) {
-  const colorScheme = useAppColorScheme();
-  const colors = Colors[colorScheme ?? 'light'];
+  const { colors } = useTheme();
 
   const iconName = getIconForType(notification.type);
   const iconColor = getColorForType(notification.type, colors);
@@ -46,7 +44,7 @@ export function NotificationItem({ notification, onPress }: NotificationItemProp
       onPress={onPress}
     >
       <View style={[styles.iconContainer, { backgroundColor: `${iconColor}20` }]}>
-        <MaterialIcons name={iconName as any} size={24} color={iconColor} />
+        <Icon name={iconName as any} size={24} color={iconColor} />
       </View>
 
       <View style={styles.content}>
