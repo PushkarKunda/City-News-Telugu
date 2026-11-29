@@ -15,8 +15,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Icon } from '@/components/ui/icons';
 import { Image as ExpoImage } from 'expo-image';
-import { useCreateNews, useCategories } from '@/hooks/useNews';
+import { useCreateNews, useCategories, useNewsReports, useReviewNewsReport } from '@/hooks/useNews';
 import { useLanguagesList } from '@/hooks/useApi';
+import { formatDate } from '@/utils/formatters';
 import { usersApi, type DashboardRecentNews } from '@/services/api/users';
 import { useAuthStore } from '@/store/authStore';
 import { useTheme } from '@/hooks/useTheme';
@@ -25,7 +26,7 @@ import { CreateArticleModal } from '@/components/CreateArticleModal';
 import { useAppAlert } from '@/components/AppAlert';
 import { getUserFacingError } from '@/services/api/client';
 
-const TABS = ['all', 'pending', 'published', 'rejected'] as const;
+const TABS = ['all', 'pending', 'published', 'rejected', 'reports'] as const;
 type TabKey = (typeof TABS)[number];
 
 const TAB_CONFIG: Record<TabKey, { label: string; icon: string; color: string }> = {
@@ -33,6 +34,7 @@ const TAB_CONFIG: Record<TabKey, { label: string; icon: string; color: string }>
   pending: { label: 'Pending', icon: 'hourglass-top', color: '#F59E0B' },
   published: { label: 'Published', icon: 'check-circle', color: '#10B981' },
   rejected: { label: 'Rejected', icon: 'cancel', color: '#EF4444' },
+  reports: { label: 'Reports', icon: 'flag', color: '#DC2626' },
 };
 
 // Query key for the publisher's own dashboard data (/user/dashboardnew).
@@ -143,17 +145,36 @@ export default function PublisherDashboard() {
 
   const newsStats = dashboard?.news_stats ?? null;
 
-  const articleMap: Record<TabKey, DashboardRecentNews[]> = useMemo(
+  const [activeTab, setActiveTab] = useState<TabKey>('all');
+
+  const {
+    data: reportsData,
+    refetch: refetchReports,
+  } = useNewsReports({
+    status: 'pending',
+    enabled: true,
+  });
+  const { mutate: reviewReport, isPending: isReviewingReport } = useReviewNewsReport();
+
+  const reportsList = useMemo(() => {
+    if (!reportsData) return [];
+    if (Array.isArray(reportsData)) return reportsData;
+    if (Array.isArray((reportsData as any).flags)) return (reportsData as any).flags;
+    if (Array.isArray((reportsData as any).items)) return (reportsData as any).items;
+    return [];
+  }, [reportsData]);
+
+  const articleMap: Record<TabKey, any[]> = useMemo(
     () => ({
       all: myNews,
       pending: myNews.filter((n) => n.status === 'pending'),
       published: myNews.filter((n) => n.status === 'approved'),
       rejected: myNews.filter((n) => n.status === 'rejected'),
+      reports: reportsList,
     }),
-    [myNews]
+    [myNews, reportsList]
   );
 
-  const [activeTab, setActiveTab] = useState<TabKey>('all');
   const currentList = articleMap[activeTab];
 
   const stats = [
@@ -161,6 +182,7 @@ export default function PublisherDashboard() {
     { label: 'Pending', value: newsStats?.pending ?? 0, icon: 'hourglass-top', color: '#F59E0B' },
     { label: 'Published', value: newsStats?.approved ?? 0, icon: 'check-circle', color: '#10B981' },
     { label: 'Rejected', value: newsStats?.rejected ?? 0, icon: 'cancel', color: '#EF4444' },
+    { label: 'Reports', value: reportsList.length, icon: 'flag', color: '#DC2626' },
   ];
 
   const renderArticleItem = ({ item }: { item: DashboardRecentNews }) => {
@@ -224,6 +246,95 @@ export default function PublisherDashboard() {
               {item.time_ago || (item.created_at ? new Date(item.created_at).toLocaleDateString() : 'Just now')}
             </Text>
           </View>
+        </View>
+      </View>
+    );
+  };
+
+  const renderReportItem = ({ item }: { item: any }) => {
+    const flagReason = item.reason || item.flag_reason || 'Inappropriate content';
+    const flagStatus = item.status || 'pending';
+    const reportDate = item.created_at ? formatDate(item.created_at) : 'Recent';
+    const articleTitle = item.news?.title || item.title || item.news_title || `Story #${item.news_uid || item.id}`;
+
+    return (
+      <View style={[styles.articleCard, { backgroundColor: colors.surface }]}>
+        <View style={styles.articleHeader}>
+          <Text style={[styles.articleTitle, { color: colors.text }]} numberOfLines={2}>
+            {articleTitle}
+          </Text>
+          <View style={[styles.statusChip, { backgroundColor: '#FEE2E2' }]}>
+            <Text style={[styles.statusChipText, { color: '#DC2626' }]}>
+              {String(flagStatus).toUpperCase()}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.reportDetailBox}>
+          <View style={styles.reportReasonRow}>
+            <Icon name="warning-outline" size={15} color="#EF4444" />
+            <Text style={[styles.reportReasonLabel, { color: colors.text }]}>
+              Reason: <Text style={{ fontWeight: '700' }}>{flagReason}</Text>
+            </Text>
+          </View>
+          {Boolean(item.review_notes) && (
+            <Text style={[styles.reportNotes, { color: colors.textSecondary }]}>
+              Details: "{item.review_notes}"
+            </Text>
+          )}
+          <Text style={[styles.reportDate, { color: colors.textTertiary }]}>
+            Reported on {reportDate}
+          </Text>
+        </View>
+
+        <View style={styles.reportActionsRow}>
+          {Boolean(item.news_uid) && (
+            <Pressable
+              style={[styles.reportActionBtn, { borderColor: colors.border }]}
+              onPress={() => router.push(`/news/${item.news_uid}`)}
+            >
+              <Icon name="open-outline" size={14} color={colors.textSecondary} />
+              <Text style={[styles.reportActionText, { color: colors.textSecondary }]}>View</Text>
+            </Pressable>
+          )}
+
+          <Pressable
+            style={[styles.reportActionBtn, { backgroundColor: '#10B98118', borderColor: '#10B98140' }]}
+            onPress={() => {
+              reviewReport(
+                { flagId: item.id, action: 'dismiss', notes: 'Dismissed by reviewer' },
+                {
+                  onSuccess: () => {
+                    alert('Dismissed', 'The report was dismissed. Story remains active.');
+                    refetchReports();
+                  },
+                }
+              );
+            }}
+            disabled={isReviewingReport}
+          >
+            <Icon name="checkmark" size={14} color="#10B981" />
+            <Text style={[styles.reportActionText, { color: '#10B981' }]}>Dismiss</Text>
+          </Pressable>
+
+          <Pressable
+            style={[styles.reportActionBtn, { backgroundColor: '#EF444418', borderColor: '#EF444440' }]}
+            onPress={() => {
+              reviewReport(
+                { flagId: item.id, action: 'reject', notes: 'Removed based on report' },
+                {
+                  onSuccess: () => {
+                    alert('Action Taken', 'The article has been flagged for removal / correction.');
+                    refetchReports();
+                  },
+                }
+              );
+            }}
+            disabled={isReviewingReport}
+          >
+            <Icon name="close" size={14} color="#EF4444" />
+            <Text style={[styles.reportActionText, { color: '#EF4444' }]}>Take Down</Text>
+          </Pressable>
         </View>
       </View>
     );
@@ -367,27 +478,37 @@ export default function PublisherDashboard() {
       ) : currentList.length > 0 ? (
         <FlatList
           data={currentList}
-          keyExtractor={(item) => item.news_uid}
-          renderItem={renderArticleItem}
+          keyExtractor={(item) => (activeTab === 'reports' ? String(item.id || item.news_uid) : item.news_uid)}
+          renderItem={activeTab === 'reports' ? (renderReportItem as any) : renderArticleItem}
           contentContainerStyle={styles.listContent}
           showsVerticalScrollIndicator={false}
         />
       ) : (
         <View style={styles.emptyContainer}>
-          <Icon name="inbox" size={56} color={colors.border} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>No articles here</Text>
+          <Icon
+            name={activeTab === 'reports' ? 'checkmark-circle' : 'inbox'}
+            size={56}
+            color={activeTab === 'reports' ? '#10B981' : colors.border}
+          />
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>
+            {activeTab === 'reports' ? 'No Flagged Reports' : 'No articles here'}
+          </Text>
           <Text style={[styles.emptyDesc, { color: colors.textSecondary }]}>
-            {activeTab === 'all'
+            {activeTab === 'reports'
+              ? 'All articles are in good standing. No policy or factual accuracy violations have been reported.'
+              : activeTab === 'all'
               ? 'Start writing your first article!'
               : `You have no ${activeTab} articles.`}
           </Text>
-          <Pressable
-            style={[styles.emptyButton, { backgroundColor: colors.primary }]}
-            onPress={() => setIsCreateModalVisible(true)}
-          >
-            <Icon name="edit" size={18} color="#fff" />
-            <Text style={styles.emptyButtonText}>Write Article</Text>
-          </Pressable>
+          {activeTab !== 'reports' && (
+            <Pressable
+              style={[styles.emptyButton, { backgroundColor: colors.primary }]}
+              onPress={() => setIsCreateModalVisible(true)}
+            >
+              <Icon name="edit" size={18} color="#fff" />
+              <Text style={styles.emptyButtonText}>Write Article</Text>
+            </Pressable>
+          )}
         </View>
       )}
       <CreateArticleModal
@@ -537,4 +658,47 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   emptyButtonText: { fontSize: 15, fontWeight: '700', color: '#fff' },
+
+  // Report item styles
+  reportDetailBox: {
+    backgroundColor: 'rgba(239, 68, 68, 0.05)',
+    borderRadius: 10,
+    padding: 10,
+    gap: 4,
+  },
+  reportReasonRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  reportReasonLabel: {
+    fontSize: 13,
+  },
+  reportNotes: {
+    fontSize: 12,
+    fontStyle: 'italic',
+  },
+  reportDate: {
+    fontSize: 11,
+    marginTop: 2,
+  },
+  reportActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    marginTop: 6,
+  },
+  reportActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  reportActionText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
 });

@@ -655,7 +655,7 @@ export default function PostsScreen() {
           showsVerticalScrollIndicator={false}
           getItemLayout={getItemLayout}
           windowSize={3}
-          removeClippedSubviews
+          removeClippedSubviews={false}
           maxToRenderPerBatch={2}
           initialNumToRender={1}
           onEndReached={handleEndReached}

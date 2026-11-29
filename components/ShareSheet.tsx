@@ -25,7 +25,7 @@ import { Image } from 'expo-image';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
 import ShareImageCard, { SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from '@/components/ShareImageCard';
-import { shareViewAsImage } from '@/utils/shareImage';
+import { isShareImageAvailable, shareViewAsImage } from '@/utils/shareImage';
 import {
   buildShareMessage,
   facebookShareUrl,
@@ -48,6 +48,8 @@ interface ShareSheetProps {
   publishedAt?: string | null;
   shareCount?: number;
   onShared?: (platform: SharePlatform) => void;
+  onReport?: () => void;
+  isReported?: boolean;
 }
 
 type ClipboardModule = typeof import('expo-clipboard');
@@ -85,6 +87,8 @@ export function ShareSheet({
   publishedAt,
   shareCount = 0,
   onShared,
+  onReport,
+  isReported = false,
 }: ShareSheetProps) {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -170,6 +174,12 @@ export function ShareSheet({
 
   const startImageShare = useCallback(() => {
     tapFeedback();
+    if (!isShareImageAvailable()) {
+      setImageNotice(
+        'Image sharing needs the latest app build. Update the app, or tap More to share the link.'
+      );
+      return;
+    }
     captureCancelledRef.current = false;
     captureStartedRef.current = false;
     setCardReady(false);
@@ -283,6 +293,8 @@ export function ShareSheet({
     },
     [finish, message, shareNative, url]
   );
+
+  if (!visible) return null;
 
   return (
     <Modal
@@ -555,6 +567,63 @@ export function ShareSheet({
                 : 'Be the first to share this story with your locality'}
             </Text>
           </View>
+
+          {/* Report story action for Play Store compliance */}
+          {Boolean(onReport) && (
+            <TouchableOpacity
+              style={[
+                styles.reportRow,
+                {
+                  borderTopColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
+                  opacity: isReported ? 0.75 : 1,
+                },
+              ]}
+              onPress={() => {
+                if (isReported) return;
+                onClose();
+                onReport?.();
+              }}
+              disabled={isReported}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={isReported ? 'Story already reported' : 'Report this story'}
+            >
+              <View
+                style={[
+                  styles.reportIconBox,
+                  {
+                    backgroundColor: isReported
+                      ? isDark ? 'rgba(16,185,129,0.16)' : '#ECFDF5'
+                      : isDark ? 'rgba(239,68,68,0.14)' : '#FEF2F2',
+                  },
+                ]}
+              >
+                <Icon
+                  name={isReported ? 'checkmark-circle' : 'flag-outline'}
+                  size={15}
+                  color={isReported ? '#10B981' : '#EF4444'}
+                />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={[
+                    styles.reportRowTitle,
+                    { color: isReported ? '#10B981' : isDark ? '#FCA5A5' : '#DC2626' },
+                  ]}
+                >
+                  {isReported
+                    ? 'Already Reported / మీరు ఇప్పటికే నివేదించారు'
+                    : 'Report this story / తప్పు సమాచారం నివేదించండి'}
+                </Text>
+                <Text style={[styles.reportRowSubtitle, { color: colors.textTertiary }]}>
+                  {isReported
+                    ? 'You have already submitted a report for this story'
+                    : 'Report misleading, inappropriate or copyright issues'}
+                </Text>
+              </View>
+              {!isReported && <Icon name="chevron-forward" size={16} color={colors.textTertiary} />}
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Capture layer: shows the exact card being turned into an image. */}
@@ -801,5 +870,29 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 11,
     fontFamily: 'Poppins_500Medium',
+  },
+  reportRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderTopWidth: 1,
+    marginTop: 14,
+    paddingTop: 12,
+  },
+  reportIconBox: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reportRowTitle: {
+    fontSize: 12,
+    fontFamily: 'Poppins_600SemiBold',
+  },
+  reportRowSubtitle: {
+    fontSize: 10,
+    fontFamily: 'Poppins_400Regular',
+    marginTop: 1,
   },
 });

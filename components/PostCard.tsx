@@ -189,13 +189,13 @@ const PostCardInner: React.FC<PostCardProps> = ({
         toValue: peak,
         speed: 50,
         bounciness: 12,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
       Animated.spring(anim, {
         toValue: 1,
         speed: 40,
         bounciness: 8,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
     ]).start();
   };
@@ -208,13 +208,13 @@ const PostCardInner: React.FC<PostCardProps> = ({
         toValue: 1,
         tension: 100,
         friction: 6,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
       Animated.delay(400),
       Animated.timing(doubleTapHeartAnim, {
         toValue: 0,
         duration: 250,
-        useNativeDriver: true,
+        useNativeDriver: false,
       }),
     ]).start(() => {
       setShowDoubleTapHeart(false);
@@ -719,19 +719,21 @@ const PostCardInner: React.FC<PostCardProps> = ({
           </View>
         </TouchableOpacity>
       </Animated.View>
-      <ShareSheet
-        visible={isShareOpen}
-        onClose={() => setIsShareOpen(false)}
-        title={shareTitle}
-        summary={displayCaption && displayCaption !== shareTitle ? displayCaption : undefined}
-        url={buildShareUrl('post', post.post_uid)}
-        imageUrl={hasValidImage ? imageUri : undefined}
-        category="Community"
-        source={userDisplayName}
-        publishedAt={post.created_at}
-        shareCount={shareCount}
-        onShared={handleShared}
-      />
+      {isShareOpen && (
+        <ShareSheet
+          visible={isShareOpen}
+          onClose={() => setIsShareOpen(false)}
+          title={shareTitle}
+          summary={displayCaption && displayCaption !== shareTitle ? displayCaption : undefined}
+          url={buildShareUrl('post', post.post_uid)}
+          imageUrl={hasValidImage ? imageUri : undefined}
+          category="Community"
+          source={userDisplayName}
+          publishedAt={post.created_at}
+          shareCount={shareCount}
+          onShared={handleShared}
+        />
+      )}
     </View>
   );
 };

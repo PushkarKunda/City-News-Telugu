@@ -24,6 +24,7 @@ import { PostCommentsModal } from '@/components/PostCommentsModal';
 import { FontSizeModal } from '@/components/FontSizeModal';
 import { ReportContentModal } from '@/components/ReportContentModal';
 import { ShareSheet } from '@/components/ShareSheet';
+import { makeReportKey, useReportedContentStore } from '@/store/reportedContentStore';
 import BrandWatermark from '@/components/BrandWatermark';
 import { useNewsDetailScreen } from '@/hooks/useScreens';
 import { useArticleSpeech } from '@/hooks/useArticleSpeech';
@@ -102,6 +103,9 @@ export default function NewsDetailScreen() {
 
   const queryClient = useQueryClient();
   const isPostType = contentType === 'post';
+  const isReported = useReportedContentStore((s) =>
+    Boolean(id && s.reportedByKey[makeReportKey(isPostType ? 'post' : 'news', String(id))])
+  );
 
   const detail = useNewsDetailScreen(!isPostType ? (id as string) : null);
   const {
@@ -651,11 +655,17 @@ export default function NewsDetailScreen() {
             style={styles.reportLink}
             onPress={() => setIsReportOpen(true)}
             activeOpacity={0.7}
-            accessibilityLabel="Report this story"
+            accessibilityLabel={isReported ? 'Story already reported' : 'Report this story'}
           >
-            <Icon name="flag-outline" size={14} color={colors.textTertiary} />
-            <Text style={[styles.reportLinkText, { color: colors.textTertiary }]}>
-              Report a mistake or inappropriate content
+            <Icon
+              name={isReported ? 'checkmark-circle' : 'flag-outline'}
+              size={14}
+              color={isReported ? '#10B981' : colors.textTertiary}
+            />
+            <Text style={[styles.reportLinkText, { color: isReported ? '#10B981' : colors.textTertiary }]}>
+              {isReported
+                ? 'Already reported — under editorial review'
+                : 'Report a mistake or inappropriate content'}
             </Text>
           </TouchableOpacity>
         </View>
@@ -749,6 +759,8 @@ export default function NewsDetailScreen() {
         publishedAt={article?.created_at}
         shareCount={articleShareCount}
         onShared={handleShared}
+        onReport={() => setIsReportOpen(true)}
+        isReported={isReported}
       />
     </View>
   );

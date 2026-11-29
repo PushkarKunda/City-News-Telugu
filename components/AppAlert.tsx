@@ -76,6 +76,8 @@ export const AppAlert = ({
     btn.onPress?.();
   };
 
+  if (!visible) return null;
+
   return (
     <Modal
       visible={visible}

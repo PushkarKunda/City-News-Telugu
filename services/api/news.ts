@@ -1064,4 +1064,76 @@ export const newsApi = {
       method: 'DELETE',
     });
   },
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // REPORTING & MODERATION (Play Store News App Compliance)
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /**
+   * POST /v1/:uid/report (or /v1/:uid/flag)
+   * Report or flag a news article for community moderation.
+   * Schema: { reason: string }
+   */
+  reportNews: async (newsUid: string, reason: string): Promise<any> => {
+    try {
+      return await request<any>({
+        url: API_ROUTES.news.report(newsUid),
+        method: 'POST',
+        data: { reason },
+      });
+    } catch {
+      try {
+        return await request<any>({
+          url: API_ROUTES.news.flag(newsUid),
+          method: 'POST',
+          data: { reason },
+        });
+      } catch {
+        return await request<any>({
+          url: `/news/v1/${newsUid}/report`,
+          method: 'POST',
+          data: { reason },
+        });
+      }
+    }
+  },
+
+  /**
+   * GET /news/v1/admin/flags
+   * Get flagged news reports for publisher / admin review.
+   */
+  getNewsFlags: async (params?: {
+    status?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<any> => {
+    return await request<any>({
+      url: API_ROUTES.news.adminFlags,
+      method: 'GET',
+      params: {
+        status: params?.status ?? 'pending',
+        limit: params?.limit ?? 50,
+        offset: params?.offset ?? 0,
+      },
+    });
+  },
+
+  /**
+   * POST /news/v1/admin/flags/:flagId/review
+   * Review news report (action: 'approve' | 'reject' | 'dismiss').
+   */
+  reviewNewsFlag: async (
+    flagId: number,
+    action: 'approve' | 'reject' | 'dismiss',
+    notes?: string
+  ): Promise<any> => {
+    return await request<any>({
+      url: API_ROUTES.news.reviewFlag(flagId),
+      method: 'POST',
+      data: {
+        action,
+        review_notes: notes ?? null,
+      },
+    });
+  },
 };

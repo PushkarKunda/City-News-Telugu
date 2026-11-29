@@ -102,11 +102,6 @@ export default function SplashScreen() {
 
       if (authState.isAuthenticated) {
         router.replace('/(onboarding)/language');
-      } else if (authState.pendingPhone && authState.pendingVerificationId) {
-        router.replace({
-          pathname: '/(auth)/verify-otp',
-          params: { phone: authState.pendingPhone },
-        });
       } else {
         router.replace('/(auth)/login');
       }

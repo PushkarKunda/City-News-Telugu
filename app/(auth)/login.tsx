@@ -1,15 +1,11 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   Animated,
-  Pressable,
   Image,
   useWindowDimensions,
   ActivityIndicator,
@@ -18,15 +14,10 @@ import { StatusBar } from 'expo-status-bar';
 import { Icon } from '@/components/ui/icons';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useAuthStore } from '@/store/authStore';
 import { useTheme } from '@/hooks/useTheme';
 import { useGoogleFirebaseAuth } from '@/hooks/useGoogleFirebaseAuth';
 import { getUserFacingError } from '@/services/api';
 import { useAppAlert } from '@/components/AppAlert';
-
-const COUNTRY_CODES = [
-  { code: '+91', country: 'IN', flag: '🇮🇳' },
-];
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -35,9 +26,6 @@ export default function LoginScreen() {
   const heroCardHeight = Math.min(Math.max(width * 0.46, 160), 220);
   const { alert, AlertComponent } = useAppAlert();
 
-  // ✅ Only from store - no duplicate useState for isLoading
-  const sendPhoneOTP = useAuthStore((state) => state.sendPhoneOTP);
-  const isLoading = useAuthStore((state) => state.isLoading);
   const {
     signInWithGoogle,
     isGoogleLoading,
@@ -52,13 +40,7 @@ export default function LoginScreen() {
     },
   });
 
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [selectedCountry, setSelectedCountry] = useState(COUNTRY_CODES[0]);
-  const [showCountryPicker, setShowCountryPicker] = useState(false);
-
   // Animated values
-  const primaryButtonScale = useRef(new Animated.Value(1)).current;
-  const pickerDropdownOpacity = useRef(new Animated.Value(0)).current;
   const sweepRotation = useRef(new Animated.Value(0)).current;
   const ring1Rotation = useRef(new Animated.Value(0)).current;
   const ring2Rotation = useRef(new Animated.Value(0)).current;
@@ -120,79 +102,6 @@ export default function LoginScreen() {
 
   // ─── Handlers ──────────────────────────────────────────────────────────────
 
-  const handlePhoneChange = (text: string, country = selectedCountry) => {
-    const cleaned = text.replace(/\D/g, '');
-    if (cleaned.length === 0) {
-      setPhoneNumber('');
-      return;
-    }
-    let formatted = '';
-    if (country.code === '+91') {
-      const limited = cleaned.slice(0, 10);
-      formatted = limited.length <= 5
-        ? limited
-        : `${limited.slice(0, 5)} ${limited.slice(5)}`;
-    } else {
-      const limited = cleaned.slice(0, 10);
-      if (limited.length <= 3) {
-        formatted = `(${limited}`;
-      } else if (limited.length <= 6) {
-        formatted = `(${limited.slice(0, 3)}) ${limited.slice(3)}`;
-      } else {
-        formatted = `(${limited.slice(0, 3)}) ${limited.slice(3, 6)}-${limited.slice(6)}`;
-      }
-    }
-    setPhoneNumber(formatted);
-  };
-
-  const animateButton = (value: Animated.Value, toValue: number) => {
-    Animated.spring(value, {
-      toValue,
-      useNativeDriver: true,
-      tension: 100,
-      friction: 8,
-    }).start();
-  };
-
-  const toggleDropdown = (show: boolean) => {
-    if (show) {
-      setShowCountryPicker(true);
-      Animated.timing(pickerDropdownOpacity, {
-        toValue: 1,
-        duration: 150,
-        useNativeDriver: true,
-      }).start();
-    } else {
-      Animated.timing(pickerDropdownOpacity, {
-        toValue: 0,
-        duration: 120,
-        useNativeDriver: true,
-      }).start(() => setShowCountryPicker(false));
-    }
-  };
-
-  // ✅ Single clean handleSendOTP using Firebase via store
-  const handleSendOTP = async () => {
-    const rawDigits = phoneNumber.replace(/\D/g, '');
-
-    if (rawDigits.length < 10) {
-      alert.warning('Invalid Number', 'Please enter a valid 10-digit phone number.');
-      return;
-    }
-
-    const fullPhone = `${selectedCountry.code}${rawDigits}`;
-
-    try {
-      await sendPhoneOTP(fullPhone); // ✅ Firebase OTP via store
-      router.push({
-        pathname: '/(auth)/verify-otp',
-        params: { phone: fullPhone },
-      });
-    } catch (error: any) {
-      alert.error('Error', getUserFacingError(error, 'Failed to send OTP. Please try again.'));
-    }
-  };
-
   const handleLinkPress = (type: 'terms' | 'privacy') => {
     alert.info(type === 'terms' ? 'Terms of Service' : 'Privacy Policy', `Redirecting to City News Telugu's ${type === 'terms' ? 'Terms of Service' : 'Privacy Policy'}...`);
   };
@@ -210,16 +119,11 @@ export default function LoginScreen() {
         </Text>
       </View>
 
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.keyboardView}
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.mainContent}>
+        <View style={styles.mainContent}>
 
             {/* Hero Section */}
             <View style={styles.heroSection}>
@@ -287,125 +191,33 @@ export default function LoginScreen() {
               <View style={styles.headingContainer}>
                 <Text style={[styles.welcomeTitle, { color: colors.text }]}>Welcome</Text>
                 <Text style={[styles.welcomeSubtitle, { color: colors.textSecondary }]}>
-                  Log in to your account with your phone number to continue where you left off.
+                  Sign in with your Google account to get hyperlocal Telugu news and continue where you left off.
                 </Text>
               </View>
             </View>
 
-            {/* Form Section */}
-            <View style={styles.formSection}>
-              <Text style={[styles.inputLabel, { color: colors.textSecondary }]}>
-                PHONE NUMBER
-              </Text>
-
-              <View style={styles.phoneInputRow}>
-                <TouchableOpacity
-                  style={[styles.countryPicker, { backgroundColor: isDark ? colors.surface : '#EFF4FF' }]}
-                  onPress={() => toggleDropdown(!showCountryPicker)}
-                  activeOpacity={0.8}
-                >
-                  <Text style={[styles.countryPickerText, { color: colors.text }]}>
-                    {selectedCountry.flag} {selectedCountry.code}
-                  </Text>
-                  <Icon name="chevron-down" size={16} color={colors.text} />
-                </TouchableOpacity>
-
-                <View style={[styles.phoneInputContainer, { backgroundColor: isDark ? colors.surface : '#EFF4FF' }]}>
-                  <TextInput
-                    style={[styles.phoneInput, { color: colors.text }]}
-                    placeholder={selectedCountry.code === '+91' ? '98765 43210' : '(555) 000-0000'}
-                    placeholderTextColor={isDark ? '#464554' : '#C7C4D7'}
-                    keyboardType="phone-pad"
-                    maxLength={selectedCountry.code === '+91' ? 11 : 14}
-                    value={phoneNumber}
-                    onChangeText={(text) => handlePhoneChange(text)}
-                  />
-                </View>
-              </View>
-
-              {showCountryPicker && (
-                <Animated.View
-                  style={[
-                    styles.countryDropdown,
-                    { backgroundColor: colors.card, borderColor: colors.border },
-                    { opacity: pickerDropdownOpacity },
-                  ]}
-                >
-                  {COUNTRY_CODES.map((country) => (
-                    <TouchableOpacity
-                      key={country.code}
-                      style={[
-                        styles.countryOption,
-                        { borderBottomColor: colors.border },
-                        selectedCountry.code === country.code && { backgroundColor: colors.primaryLight },
-                      ]}
-                      onPress={() => {
-                        setSelectedCountry(country);
-                        toggleDropdown(false);
-                        handlePhoneChange(phoneNumber, country);
-                      }}
-                    >
-                      <Text style={[styles.countryOptionText, { color: colors.text }]}>
-                        {country.flag} {country.country} ({country.code})
-                      </Text>
-                      {selectedCountry.code === country.code && (
-                        <Icon name="check" size={16} color={colors.primary} />
-                      )}
-                    </TouchableOpacity>
-                  ))}
-                </Animated.View>
-              )}
-            </View>
-
-            {/* Actions */}
+            {/* Google Sign-In Action */}
             <View style={styles.actionsSection}>
-              <Animated.View style={{ transform: [{ scale: primaryButtonScale }] }}>
-                <Pressable
-                  style={[
-                    styles.primaryButton,
-                    { backgroundColor: colors.primary },
-                    isLoading && { opacity: 0.7 },
-                  ]}
-                  onPressIn={() => animateButton(primaryButtonScale, 0.96)}
-                  onPressOut={() => animateButton(primaryButtonScale, 1)}
-                  onPress={handleSendOTP}
-                  disabled={isLoading}
-                >
-                  <Text style={styles.primaryButtonText}>
-                    {isLoading ? 'Sending...' : 'Send Code'}
-                  </Text>
-                  {!isLoading && (
-                    <Icon name="arrow-right" size={16} color="#FFF" style={styles.buttonIcon} />
-                  )}
-                </Pressable>
-              </Animated.View>
-
-              <View style={styles.dividerRow}>
-                <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-                <Text style={[styles.dividerText, { color: colors.textSecondary }]}>OR</Text>
-                <View style={[styles.dividerLine, { backgroundColor: colors.border }]} />
-              </View>
-
               <TouchableOpacity
                 style={[
                   styles.googleButton,
                   {
-                    backgroundColor: colors.card,
+                    backgroundColor: isDark ? colors.card : '#FFFFFF',
                     borderColor: colors.border,
                   },
                   isGoogleLoading && { opacity: 0.7 },
                 ]}
                 onPress={signInWithGoogle}
                 disabled={isGoogleLoading}
-                activeOpacity={0.8}
+                activeOpacity={0.85}
               >
                 {isGoogleLoading ? (
                   <ActivityIndicator color={colors.text} size="small" />
                 ) : (
                   <>
-                    <Icon name="logo-google" size={18} color={colors.text} />
+                    <Icon name="logo-google" size={20} color={colors.text} />
                     <Text style={[styles.googleButtonText, { color: colors.text }]}>
-                      Sign in with Google
+                      Continue with Google
                     </Text>
                   </>
                 )}
@@ -435,7 +247,6 @@ export default function LoginScreen() {
 
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
       {AlertComponent}
     </SafeAreaView>
   );

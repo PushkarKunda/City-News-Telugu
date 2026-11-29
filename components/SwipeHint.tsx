@@ -22,7 +22,8 @@ export const SwipeHint = React.memo(({ dismissTrigger, bottomOffset = 76 }: Swip
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const bounceAnim = useRef(new Animated.Value(0)).current;
   const isDismissedRef = useRef(false);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const loopAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
   const dismiss = useCallback(async () => {
     if (isDismissedRef.current) return;
@@ -33,10 +34,13 @@ export const SwipeHint = React.memo(({ dismissTrigger, bottomOffset = 76 }: Swip
       timerRef.current = null;
     }
 
+    loopAnimRef.current?.stop();
+    loopAnimRef.current = null;
+
     Animated.timing(fadeAnim, {
       toValue: 0,
       duration: 350,
-      useNativeDriver: true,
+      useNativeDriver: false,
     }).start(() => {
       setIsVisible(false);
     });
@@ -61,24 +65,26 @@ export const SwipeHint = React.memo(({ dismissTrigger, bottomOffset = 76 }: Swip
           Animated.timing(fadeAnim, {
             toValue: 1,
             duration: 400,
-            useNativeDriver: true,
+            useNativeDriver: false,
           }).start();
 
           // Continuous gentle upwards bounce
-          Animated.loop(
+          const loop = Animated.loop(
             Animated.sequence([
               Animated.timing(bounceAnim, {
                 toValue: -5,
                 duration: 650,
-                useNativeDriver: true,
+                useNativeDriver: false,
               }),
               Animated.timing(bounceAnim, {
                 toValue: 0,
                 duration: 650,
-                useNativeDriver: true,
+                useNativeDriver: false,
               }),
             ])
-          ).start();
+          );
+          loopAnimRef.current = loop;
+          loop.start();
 
           // Auto-fade out after 3 seconds
           timerRef.current = setTimeout(() => {
@@ -93,6 +99,9 @@ export const SwipeHint = React.memo(({ dismissTrigger, bottomOffset = 76 }: Swip
       if (timerRef.current) {
         clearTimeout(timerRef.current);
       }
+      loopAnimRef.current?.stop();
+      fadeAnim.stopAnimation();
+      bounceAnim.stopAnimation();
     };
   }, [fadeAnim, bounceAnim, dismiss]);
 

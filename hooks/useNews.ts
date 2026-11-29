@@ -33,6 +33,7 @@ export const newsKeys = {
   engagement: (uid: string) => ['news', 'engagement', uid] as const,
   comments: (uid: string) => ['news', 'comments', uid] as const,
   search: (query: string) => ['news', 'search', query] as const,
+  flags: (status?: string) => ['news', 'flags', status ?? 'pending'] as const,
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -622,6 +623,64 @@ export function useDeleteComment() {
       queryClient.invalidateQueries({ queryKey: newsKeys.comments(uid) });
       queryClient.invalidateQueries({ queryKey: newsKeys.engagement(uid) });
       queryClient.invalidateQueries({ queryKey: newsKeys.single(uid) });
+    },
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// MUTATIONS & QUERIES - REPORTING & MODERATION (Play Store News App Compliance)
+// ═══════════════════════════════════════════════════════════════════════════
+
+/**
+ * Report a news article.
+ */
+export function useReportNews() {
+  return useMutation({
+    mutationFn: ({
+      newsUid,
+      reason,
+    }: {
+      newsUid: string;
+      reason: string;
+    }) => newsApi.reportNews(newsUid, reason),
+  });
+}
+
+/**
+ * Fetch reported / flagged news articles for review.
+ */
+export function useNewsReports(params?: {
+  status?: string;
+  limit?: number;
+  offset?: number;
+  enabled?: boolean;
+}) {
+  const { enabled = true, ...rest } = params ?? {};
+  return useQuery({
+    queryKey: newsKeys.flags(rest.status),
+    queryFn: () => newsApi.getNewsFlags(rest),
+    enabled,
+    staleTime: 1000 * 30, // 30 seconds
+  });
+}
+
+/**
+ * Review or act on a reported news flag (approve, reject, dismiss).
+ */
+export function useReviewNewsReport() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      flagId,
+      action,
+      notes,
+    }: {
+      flagId: number;
+      action: 'approve' | 'reject' | 'dismiss';
+      notes?: string;
+    }) => newsApi.reviewNewsFlag(flagId, action, notes),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['news', 'flags'] });
     },
   });
 }

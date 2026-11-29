@@ -61,6 +61,12 @@ export const API_ROUTES = {
     deleteComment: (uid: string, id: number) =>
       `/news/v1/user/news/${uid}/comment/${id}`,                        // DELETE - Delete comment
 
+    // Reporting & Moderation
+    report: (uid: string) => `/v1/${uid}/report`,                       // POST - Report news article
+    flag: (uid: string) => `/v1/${uid}/flag`,                           // POST - Flag news article
+    adminFlags: '/v1/admin/flags',                                      // GET - Get reported news flags
+    reviewFlag: (flagId: number) => `/v1/admin/flags/${flagId}/review`, // POST - Review news flag
+
     // Analytics
     weeklyStats: '/news/v1/news/analytics/weekly',               // GET - Weekly stats
     dailyStats: '/news/v1/news/analytics/daily',                 // GET - Daily stats
@@ -109,8 +115,10 @@ export const API_ROUTES = {
     tagContent: (name: string) => `/content/tags/${name}/content`, // GET - Content by tag
     assignTags: (type: string, id: string) => `/content/${type}/${id}/tags`, // POST
 
-    // Flagging
+    // Flagging & Moderation
     flagContent: (type: string, id: string) => `/content/${type}/${id}/flag`, // POST
+    adminFlagged: '/content/admin/content/flagged',                           // GET - Get flagged content
+    reviewFlagged: (flagId: number) => `/content/admin/content/flagged/${flagId}/review`, // POST
 
     // Search & Analytics
     search: '/content/search',                                   // GET - Search content

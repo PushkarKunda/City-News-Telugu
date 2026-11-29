@@ -64,12 +64,16 @@ const ShareImageCard = React.forwardRef<View, ShareImageCardProps>(
             cachePolicy="memory-disk"
           />
           <View style={styles.brandText}>
-            <Text style={styles.brandName}>CITY NEWS TELUGU</Text>
-            <Text style={styles.brandTagline}>Your city · Your news</Text>
+            <Text style={styles.brandName} maxFontSizeMultiplier={1} numberOfLines={1}>
+              CITY NEWS TELUGU
+            </Text>
+            <Text style={styles.brandTagline} maxFontSizeMultiplier={1} numberOfLines={1}>
+              Your city · Your news
+            </Text>
           </View>
           {categoryLabel ? (
             <View style={styles.categoryPill}>
-              <Text style={styles.categoryText} numberOfLines={1}>
+              <Text style={styles.categoryText} numberOfLines={1} maxFontSizeMultiplier={1}>
                 #{categoryLabel.replace(/\s+/g, '')}
               </Text>
             </View>
@@ -105,16 +109,28 @@ const ShareImageCard = React.forwardRef<View, ShareImageCardProps>(
               contentFit="contain"
               cachePolicy="memory-disk"
             />
-            <Text style={styles.heroFallbackLabel}>LATEST UPDATE</Text>
+            <Text style={styles.heroFallbackLabel} maxFontSizeMultiplier={1}>
+              LATEST UPDATE
+            </Text>
           </LinearGradient>
         )}
 
         <View style={styles.textBlock}>
-          <Text style={styles.headline} numberOfLines={4} ellipsizeMode="tail">
+          <Text
+            style={styles.headline}
+            numberOfLines={4}
+            ellipsizeMode="tail"
+            maxFontSizeMultiplier={1}
+          >
             {headline}
           </Text>
           {excerpt && excerpt !== headline ? (
-            <Text style={styles.summary} numberOfLines={5} ellipsizeMode="tail">
+            <Text
+              style={styles.summary}
+              numberOfLines={5}
+              ellipsizeMode="tail"
+              maxFontSizeMultiplier={1}
+            >
               {excerpt}
             </Text>
           ) : null}
@@ -124,17 +140,19 @@ const ShareImageCard = React.forwardRef<View, ShareImageCardProps>(
           <View style={styles.footerDivider} />
           <View style={styles.footerRow}>
             <View style={styles.footerLeft}>
-              <Text style={styles.footerSource} numberOfLines={1}>
+              <Text style={styles.footerSource} numberOfLines={1} maxFontSizeMultiplier={1}>
                 {sourceLabel}
               </Text>
-              <Text style={styles.footerSite} numberOfLines={1}>
+              <Text style={styles.footerSite} numberOfLines={1} maxFontSizeMultiplier={1}>
                 {SHARE_SITE.replace(/^https?:\/\//, '')}
               </Text>
             </View>
             {dateLabel ? (
               <View style={styles.footerDate}>
                 <Icon name="time-outline" size={11} color="#94A3B8" />
-                <Text style={styles.footerDateText}>{dateLabel}</Text>
+                <Text style={styles.footerDateText} maxFontSizeMultiplier={1}>
+                  {dateLabel}
+                </Text>
               </View>
             ) : null}
           </View>

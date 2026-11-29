@@ -19,6 +19,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppAlert } from '@/components/AppAlert';
 import { ShareSheet } from '@/components/ShareSheet';
+import { ReportContentModal } from '@/components/ReportContentModal';
+import { makeReportKey, useReportedContentStore } from '@/store/reportedContentStore';
 import {
   NewsArticle,
   FeedItem,
@@ -341,6 +343,10 @@ const NewsCard = React.memo(
     const contentUid = item.news_uid || (item as any).post_uid || (item as any).id || (item as any).uid;
     const hasWebPage = isValidWebUrl(item.source_url);
     const [isShareOpen, setIsShareOpen] = useState(false);
+    const [isReportOpen, setIsReportOpen] = useState(false);
+    const isReported = useReportedContentStore((s) =>
+      Boolean(contentUid && s.reportedByKey[makeReportKey(itemType, String(contentUid))])
+    );
     // Measured heights let the summary use every line that fits between the
     // headline and the footer (where the published time is shown) instead of
     // stopping at a fixed 4-line clamp.
@@ -390,8 +396,8 @@ const NewsCard = React.memo(
 
     const triggerSpring = (anim: Animated.Value, peak = 1.35) => {
       Animated.sequence([
-        Animated.spring(anim, { toValue: peak, speed: 50, bounciness: 12, useNativeDriver: true }),
-        Animated.spring(anim, { toValue: 1, speed: 40, bounciness: 8, useNativeDriver: true }),
+        Animated.spring(anim, { toValue: peak, speed: 50, bounciness: 12, useNativeDriver: false }),
+        Animated.spring(anim, { toValue: 1, speed: 40, bounciness: 8, useNativeDriver: false }),
       ]).start();
     };
 
@@ -725,33 +731,63 @@ const NewsCard = React.memo(
               <BrandWatermark corner="bottom-left" size={84} style={{ bottom: 10, left: 12 }} />
             )}
 
-            {/* Aa Font Size Control button */}
-            <TouchableOpacity
-              style={[
-                styles.fontToggleBtn,
-                {
-                  backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.92)',
-                  borderColor: isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.1)',
-                },
-              ]}
-              onPress={() => {
-                haptics.tap();
-                openModal();
-              }}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              activeOpacity={0.8}
-              accessibilityLabel="Text size settings"
-              accessibilityRole="button"
-            >
-              <Text
+            {/* Controls on bottom right of hero image: Report Story + Aa Font Size */}
+            <View style={styles.imageBottomControls}>
+              {Boolean(contentUid) && (
+                <TouchableOpacity
+                  style={[
+                    styles.reportToggleBtn,
+                    {
+                      backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.92)',
+                      borderColor: isReported
+                        ? isDark ? 'rgba(16, 185, 129, 0.4)' : 'rgba(16, 185, 129, 0.3)'
+                        : isDark ? 'rgba(239, 68, 68, 0.35)' : 'rgba(239, 68, 68, 0.22)',
+                    },
+                  ]}
+                  onPress={() => {
+                    haptics.tap();
+                    setIsReportOpen(true);
+                  }}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  activeOpacity={0.8}
+                  accessibilityLabel={isReported ? 'Story already reported' : 'Report this story'}
+                  accessibilityRole="button"
+                >
+                  <Icon
+                    name={isReported ? 'checkmark-circle' : 'flag-outline'}
+                    size={13}
+                    color={isReported ? '#10B981' : isDark ? '#FCA5A5' : '#EF4444'}
+                  />
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
                 style={[
-                  styles.fontToggleText,
-                  { color: fontSizeLevel !== 'large' ? colors.primary : colors.text },
+                  styles.fontToggleBtn,
+                  {
+                    backgroundColor: isDark ? 'rgba(15, 23, 42, 0.78)' : 'rgba(255, 255, 255, 0.92)',
+                    borderColor: isDark ? 'rgba(255, 255, 255, 0.16)' : 'rgba(0, 0, 0, 0.1)',
+                  },
                 ]}
+                onPress={() => {
+                  haptics.tap();
+                  openModal();
+                }}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                activeOpacity={0.8}
+                accessibilityLabel="Text size settings"
+                accessibilityRole="button"
               >
-                {fontSizeLevel === 'small' ? 'A-' : fontSizeLevel === 'medium' ? 'A' : fontSizeLevel === 'xlarge' ? 'XL' : 'Aa'}
-              </Text>
-            </TouchableOpacity>
+                <Text
+                  style={[
+                    styles.fontToggleText,
+                    { color: fontSizeLevel !== 'large' ? colors.primary : colors.text },
+                  ]}
+                >
+                  {fontSizeLevel === 'small' ? 'A-' : fontSizeLevel === 'medium' ? 'A' : fontSizeLevel === 'xlarge' ? 'XL' : 'Aa'}
+                </Text>
+              </TouchableOpacity>
+            </View>
 
             {/* Breaking badge */}
             {item.is_breaking && (
@@ -1088,21 +1124,33 @@ const NewsCard = React.memo(
             </View>
           </View>
           {AlertComponent}
-          <ShareSheet
-            visible={isShareOpen}
-            onClose={() => setIsShareOpen(false)}
-            title={displayTitle}
-            summary={displaySummary}
-            url={item.source_url || buildShareUrl(itemType, String(contentUid))}
-            imageUrl={
-              typeof imgSrc === 'string' && !isInvalidOrMockImageUrl(imgSrc) ? imgSrc : undefined
-            }
-            category={categoryName}
-            source={item.source}
-            publishedAt={item.created_at}
-            shareCount={Number(item.engagement?.total_shares ?? item.shares ?? 0)}
-            onShared={handleShared}
-          />
+          {isShareOpen && (
+            <ShareSheet
+              visible={isShareOpen}
+              onClose={() => setIsShareOpen(false)}
+              title={displayTitle}
+              summary={displaySummary}
+              url={item.source_url || buildShareUrl(itemType, String(contentUid))}
+              imageUrl={
+                typeof imgSrc === 'string' && !isInvalidOrMockImageUrl(imgSrc) ? imgSrc : undefined
+              }
+              category={categoryName}
+              source={item.source}
+              publishedAt={item.created_at}
+              shareCount={Number(item.engagement?.total_shares ?? item.shares ?? 0)}
+              onShared={handleShared}
+              onReport={() => setIsReportOpen(true)}
+              isReported={isReported}
+            />
+          )}
+          {isReportOpen && (
+            <ReportContentModal
+              visible={isReportOpen}
+              onClose={() => setIsReportOpen(false)}
+              contentType={itemType}
+              contentId={String(contentUid || '')}
+            />
+          )}
       </Pressable>
     );
   },
@@ -1343,10 +1391,23 @@ const styles = StyleSheet.create({
   },
 
   // ── News ────────────────────────────────────────────────────────────────
-  fontToggleBtn: {
+  imageBottomControls: {
     position: 'absolute',
     bottom: 10,
     right: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  reportToggleBtn: {
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fontToggleBtn: {
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,

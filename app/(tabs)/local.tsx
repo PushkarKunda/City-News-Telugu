@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SectionList, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, SectionList } from 'react-native';
 import { useTheme } from '@/hooks/useTheme';
 import { useAppTextScale } from '@/hooks/useAppTextScale';
 import { Icon } from '@/components/ui/icons';
@@ -234,7 +234,7 @@ export default function LocalScreen() {
         initialNumToRender={5}
         maxToRenderPerBatch={5}
         windowSize={5}
-        removeClippedSubviews={Platform.OS === 'android'}
+        removeClippedSubviews={false}
         ListEmptyComponent={
           <View style={styles.emptyStateContainer}>
             <View style={[styles.emptyIconCircle, { backgroundColor: colors.primaryLight }]}>

@@ -154,18 +154,102 @@ export const contentApi = {
     },
 
     /**
-     * POST /content/:type/:id/flag
+     * POST /news/v1/:id/report or /content/:type/:id/flag
      * Report a news article, post or other content for moderation.
      */
     flagContent: async (
-        type: 'news' | 'post',
+        type: 'news' | 'post' | string,
         id: string,
         reason: string,
     ): Promise<unknown> => {
+        if (type === 'news') {
+            try {
+                return await request<unknown>({
+                    url: API_ROUTES.news.report(id),
+                    method: 'POST',
+                    data: { reason },
+                });
+            } catch {
+                try {
+                    return await request<unknown>({
+                        url: API_ROUTES.news.flag(id),
+                        method: 'POST',
+                        data: { reason },
+                    });
+                } catch {
+                    return await request<unknown>({
+                        url: API_ROUTES.content.flagContent(type, id),
+                        method: 'POST',
+                        data: { reason },
+                    });
+                }
+            }
+        }
+
+        if (type === 'post') {
+            try {
+                return await request<unknown>({
+                    url: `/posts/${id}/report`,
+                    method: 'POST',
+                    data: { reason },
+                });
+            } catch {
+                try {
+                    return await request<unknown>({
+                        url: `/posts/${id}/flag`,
+                        method: 'POST',
+                        data: { reason },
+                    });
+                } catch {
+                    return await request<unknown>({
+                        url: API_ROUTES.content.flagContent(type, id),
+                        method: 'POST',
+                        data: { reason },
+                    });
+                }
+            }
+        }
+
         return await request<unknown>({
             url: API_ROUTES.content.flagContent(type, id),
             method: 'POST',
             data: { reason },
+        });
+    },
+
+    /**
+     * GET /content/admin/content/flagged
+     * Get flagged content for review (MODERATOR, ADMIN).
+     */
+    getFlaggedContent: async (params?: {
+        status?: 'pending' | 'reviewed' | 'dismissed';
+        content_type?: string;
+        limit?: number;
+        offset?: number;
+    }): Promise<any> => {
+        return await request<any>({
+            url: API_ROUTES.content.adminFlagged,
+            method: 'GET',
+            params,
+        });
+    },
+
+    /**
+     * POST /content/admin/content/flagged/:flagId/review
+     * Review flagged content.
+     */
+    reviewFlaggedContent: async (
+        flagId: number,
+        action: 'approve' | 'reject' | 'dismiss',
+        notes?: string
+    ): Promise<any> => {
+        return await request<any>({
+            url: API_ROUTES.content.reviewFlagged(flagId),
+            method: 'POST',
+            data: {
+                action,
+                review_notes: notes ?? null,
+            },
         });
     },
 
