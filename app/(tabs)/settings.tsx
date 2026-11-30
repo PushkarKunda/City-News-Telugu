@@ -18,12 +18,8 @@ import { useAppAlert } from '@/components/AppAlert';
 import { getInitials } from '@/utils/initials';
 import * as WebBrowser from 'expo-web-browser';
 
-const PRIVACY_POLICY_URL =
-  process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL ||
-  'https://hypernews-production.up.railway.app/privacy';
-const TERMS_OF_SERVICE_URL =
-  process.env.EXPO_PUBLIC_TERMS_URL ||
-  'https://hypernews-production.up.railway.app/terms';
+const PRIVACY_POLICY_URL = process.env.EXPO_PUBLIC_PRIVACY_POLICY_URL || '';
+const TERMS_OF_SERVICE_URL = process.env.EXPO_PUBLIC_TERMS_URL || '';
 
 export default function SettingsScreen() {
   const { colors, scheme: colorScheme } = useTheme();
@@ -320,7 +316,11 @@ export default function SettingsScreen() {
             <TouchableOpacity
               style={styles.settingItem}
               activeOpacity={0.7}
-              onPress={() => handleOpenWeb(PRIVACY_POLICY_URL)}
+              onPress={() =>
+                PRIVACY_POLICY_URL
+                  ? handleOpenWeb(PRIVACY_POLICY_URL)
+                  : router.push({ pathname: '/legal', params: { type: 'privacy' } })
+              }
             >
               <View style={styles.settingLabelContainer}>
                 <View style={[styles.iconContainer, { backgroundColor: 'rgba(70, 69, 84, 0.08)' }]}>
@@ -337,7 +337,11 @@ export default function SettingsScreen() {
             <TouchableOpacity
               style={styles.settingItem}
               activeOpacity={0.7}
-              onPress={() => handleOpenWeb(TERMS_OF_SERVICE_URL)}
+              onPress={() =>
+                TERMS_OF_SERVICE_URL
+                  ? handleOpenWeb(TERMS_OF_SERVICE_URL)
+                  : router.push({ pathname: '/legal', params: { type: 'terms' } })
+              }
             >
               <View style={styles.settingLabelContainer}>
                 <View style={[styles.iconContainer, { backgroundColor: 'rgba(70, 69, 84, 0.08)' }]}>

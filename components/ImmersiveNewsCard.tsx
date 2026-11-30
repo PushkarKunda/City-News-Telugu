@@ -1130,7 +1130,7 @@ const NewsCard = React.memo(
               onClose={() => setIsShareOpen(false)}
               title={displayTitle}
               summary={displaySummary}
-              url={item.source_url || buildShareUrl(itemType, String(contentUid))}
+              url={buildShareUrl(itemType, String(contentUid))}
               imageUrl={
                 typeof imgSrc === 'string' && !isInvalidOrMockImageUrl(imgSrc) ? imgSrc : undefined
               }

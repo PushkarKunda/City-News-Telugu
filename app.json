@@ -40,6 +40,19 @@
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.RECORD_AUDIO"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "citynewstelugu.com", "pathPrefix": "/news" },
+            { "scheme": "https", "host": "citynewstelugu.com", "pathPrefix": "/posts" },
+            { "scheme": "https", "host": "www.citynewstelugu.com", "pathPrefix": "/news" },
+            { "scheme": "https", "host": "www.citynewstelugu.com", "pathPrefix": "/posts" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
       ]
     },
     "web": {

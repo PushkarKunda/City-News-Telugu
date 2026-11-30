@@ -1,11 +1,12 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Easing, Image } from 'react-native';
+import { View, Text, StyleSheet, Animated, Easing, Image, Linking } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter, useRootNavigationState } from 'expo-router';
 import { useAuthStore } from '@/store/authStore';
 import { Spacing } from '@/constants/Spacing';
 import { firebaseAuth } from '@/services/firebase';
+import { parseShareDeepLink } from '@/utils/share';
 
 export default function SplashScreen() {
   const router = useRouter();
@@ -81,6 +82,18 @@ export default function SplashScreen() {
 
     // 4. Authentication state check and routing
     const checkAuthAndRoute = async () => {
+      try {
+        const initialUrl = await Linking.getInitialURL();
+        const deepLink = parseShareDeepLink(initialUrl);
+        if (deepLink) {
+          router.replace({
+            pathname: deepLink.pathname,
+            params: deepLink.params,
+          });
+          return;
+        }
+      } catch {}
+
       const authState = useAuthStore.getState();
       if (authState.isAuthenticated && authState.isOnboarded) {
         router.replace('/(tabs)');

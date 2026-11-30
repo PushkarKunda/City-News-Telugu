@@ -30,11 +30,13 @@ import {
   TouchableOpacity,
   AppState,
   Platform,
+  Linking,
 } from 'react-native';
 import { Icon } from '@/components/ui/icons';
 import FontAwesome from '@expo/vector-icons/FontAwesome';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { haptics } from '@/utils/haptics';
+import { parseShareDeepLink } from '@/utils/share';
 
 // ✅ CRITICAL: Firebase imports before usage
 import '@react-native-firebase/app';
@@ -233,6 +235,7 @@ function OfflineNotice({ colors, isDark }: { colors: any; isDark: boolean }) {
 // ─── Root Layout ──────────────────────────────────────────────────────────────
 export default function RootLayout() {
   const { colors, isDark } = useTheme();
+  const router = useRouter();
 
   // ✅ Zustand selectors (avoid full store destructuring)
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -327,6 +330,21 @@ export default function RootLayout() {
       setAppReady(true);
     }
   }, [fontsLoaded, fontError]);
+
+  // ─── Shared Link / Deep Link Listener (Warm Start) ────────────────────────
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      const target = parseShareDeepLink(url);
+      if (target) {
+        router.push({
+          pathname: target.pathname,
+          params: target.params,
+        });
+      }
+    });
+    return () => subscription.remove();
+  }, [router]);
 
   // ─── Guards ───────────────────────────────────────────────────────────────
 

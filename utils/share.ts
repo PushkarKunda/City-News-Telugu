@@ -29,6 +29,63 @@ export function buildAppDeepLink(contentType: ShareContentType, contentId: strin
   return `hyperlocalnews://news/${encodeURIComponent(contentId)}${type}`;
 }
 
+export interface ParsedShareDeepLink {
+  pathname: '/news/[id]' | '/posts/[id]';
+  params: { id: string; contentType?: 'post' };
+}
+
+/**
+ * Parses an incoming universal link (https://citynewstelugu.com/news/<id>) or
+ * custom-scheme deep link (hyperlocalnews://news/<id>) into an Expo Router target.
+ */
+export function parseShareDeepLink(rawUrl?: string | null): ParsedShareDeepLink | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+
+  try {
+    // Normalize custom schemes (hyperlocalnews://news/123 -> https://app.local/news/123)
+    const normalized = trimmed.replace(
+      /^(hyperlocalnews|com\.hypernews\.app|exp\+hyperlocal-news):\/\//i,
+      'https://app.local/'
+    );
+    const parsed = new URL(normalized);
+    const host = parsed.hostname.toLowerCase();
+
+    const isKnownHost =
+      host === 'app.local' ||
+      host === 'citynewstelugu.com' ||
+      host === 'www.citynewstelugu.com';
+    if (!isKnownHost) return null;
+
+    const segments = parsed.pathname.split('/').filter(Boolean);
+    if (segments.length < 2) return null;
+
+    const section = segments[0].toLowerCase();
+    const id = decodeURIComponent(segments[1]);
+    if (!id) return null;
+
+    const typeParam = parsed.searchParams.get('type')?.toLowerCase();
+    if (section === 'posts' || section === 'post' || typeParam === 'post') {
+      return {
+        pathname: '/posts/[id]',
+        params: { id },
+      };
+    }
+
+    if (section === 'news') {
+      return {
+        pathname: '/news/[id]',
+        params: { id },
+      };
+    }
+
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 interface ShareMessageInput {
   title?: string | null;
   summary?: string | null;

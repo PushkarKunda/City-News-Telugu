@@ -103,7 +103,7 @@ export default function LoginScreen() {
   // ─── Handlers ──────────────────────────────────────────────────────────────
 
   const handleLinkPress = (type: 'terms' | 'privacy') => {
-    alert.info(type === 'terms' ? 'Terms of Service' : 'Privacy Policy', `Redirecting to City News Telugu's ${type === 'terms' ? 'Terms of Service' : 'Privacy Policy'}...`);
+    router.push({ pathname: '/legal', params: { type } });
   };
 
   // ─── Render ────────────────────────────────────────────────────────────────
