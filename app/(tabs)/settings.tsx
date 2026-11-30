@@ -319,7 +319,7 @@ export default function SettingsScreen() {
               onPress={() =>
                 PRIVACY_POLICY_URL
                   ? handleOpenWeb(PRIVACY_POLICY_URL)
-                  : router.push({ pathname: '/legal', params: { type: 'privacy' } })
+                  : router.push({ pathname: '/legal' as any, params: { type: 'privacy' } })
               }
             >
               <View style={styles.settingLabelContainer}>
@@ -340,7 +340,7 @@ export default function SettingsScreen() {
               onPress={() =>
                 TERMS_OF_SERVICE_URL
                   ? handleOpenWeb(TERMS_OF_SERVICE_URL)
-                  : router.push({ pathname: '/legal', params: { type: 'terms' } })
+                  : router.push({ pathname: '/legal' as any, params: { type: 'terms' } })
               }
             >
               <View style={styles.settingLabelContainer}>

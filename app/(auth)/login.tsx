@@ -103,7 +103,7 @@ export default function LoginScreen() {
   // ─── Handlers ──────────────────────────────────────────────────────────────
 
   const handleLinkPress = (type: 'terms' | 'privacy') => {
-    router.push({ pathname: '/legal', params: { type } });
+    router.push({ pathname: '/legal' as any, params: { type } });
   };
 
   // ─── Render ────────────────────────────────────────────────────────────────
