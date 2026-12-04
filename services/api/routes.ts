@@ -302,6 +302,11 @@ export const API_ROUTES = {
     userActivity: '/user-activity/health',                       // GET - User activity health
   },
 
+  // ─── App Config & Feature Flags ─────────────────────────────────────────────
+  app: {
+    config: '/app/config',                   // GET - Remote app config, maintenance & force-update
+  },
+
   // ─── Screen Aggregations (Single-flight endpoints) ──────────────────────────
   screens: {
     newsDetail: (uid: string) => `/screens/news/${encodeURIComponent(uid)}`,

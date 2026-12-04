@@ -25,3 +25,4 @@ export * from './follow';
 export * from './content';
 export * from './discovery';
 export * from './screens';
+export * from './appConfig';

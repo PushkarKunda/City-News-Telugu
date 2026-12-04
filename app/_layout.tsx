@@ -16,6 +16,7 @@ import {
 import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
+import * as Updates from 'expo-updates';
 
 // CRITICAL: WebBrowser must be before any component
 import * as WebBrowser from 'expo-web-browser';
@@ -54,6 +55,7 @@ import { PushNotificationsProvider } from '@/hooks/usePushNotifications';
 import { bindQueryFocus } from '@/services/queryFocus';
 import { bindSessionCache, queryClient } from '@/services/queryClient';
 import { screenKeys } from '@/hooks/useScreens';
+import { RemoteAppGate } from '@/components/RemoteAppGate';
 WebBrowser.maybeCompleteAuthSession();
 
 // ─── Splash Screen ────────────────────────────────────────────────────────────
@@ -270,6 +272,25 @@ export default function RootLayout() {
     void checkFirebaseConnection();
   }, []);
 
+  // ─── Silent OTA JS Update Check (Production) ─────────────────────────────
+  useEffect(() => {
+    if (__DEV__ || Platform.OS === 'web' || !Updates.isEnabled) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const update = await Updates.checkForUpdateAsync();
+        if (update.isAvailable && !cancelled) {
+          await Updates.fetchUpdateAsync();
+        }
+      } catch {
+        // Silent fallback — never block app startup if update check fails
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // ─── Token Refresh Failure Handler ───────────────────────────────────────
   useEffect(() => {
     const unsubscribe = bindSessionCache(useAuthStore);
@@ -412,6 +433,9 @@ export default function RootLayout() {
 
               {/* Non-blocking Offline Notification Banner */}
               <OfflineNotice colors={colors} isDark={isDark} />
+
+              {/* Remote Maintenance / Force-Update Gate */}
+              <RemoteAppGate />
             </GestureHandlerRootView>
           </RealtimeInitializer>
         </PushNotificationsProvider>

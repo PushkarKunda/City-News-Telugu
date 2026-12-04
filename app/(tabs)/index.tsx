@@ -20,6 +20,7 @@ import { DistrictPickerModal, SelectedDistrictPayload } from '@/components/Distr
 import { CategoryExplorerModal } from '@/components/CategoryExplorerModal';
 import { FontSizeModal } from '@/components/FontSizeModal';
 import { useHomeScreen } from '@/hooks/useScreens';
+import { useAppConfig } from '@/hooks/useAppConfig';
 import { useHomeRefreshStore } from '@/store/homeRefreshStore';
 import { useAppAlert } from '@/components/AppAlert';
 import { usersApi } from '@/services/api/users';
@@ -33,6 +34,7 @@ const HOME_SCREEN_PARAMS = { limit: 50 };
 
 export default function HomeScreen() {
   const { colors, isDark, scheme: colorScheme } = useTheme();
+  const { featureFlags } = useAppConfig();
   const router = useRouter();
 
   // Fine-grained primitive & shallow selectors to prevent unnecessary re-renders
@@ -292,6 +294,11 @@ export default function HomeScreen() {
 
       const mapped = rawItems
         .filter((item: any) => item?.type !== 'admob_native')
+        .filter((item: any) => {
+          if (!featureFlags.enable_ads && (item?.type === 'ad' || item?.type === 'sponsored')) return false;
+          if (!featureFlags.enable_polls && item?.type === 'poll') return false;
+          return true;
+        })
         .map((item: any, idx: number): FeedItem => {
           if (item && item.type && item.data) {
             return item as FeedItem;
@@ -304,7 +311,7 @@ export default function HomeScreen() {
         })
         .filter((item: any) => item?.data);
 
-      return interleaveFeed(mapped, { polls: activePolls });
+      return interleaveFeed(mapped, { polls: featureFlags.enable_polls ? activePolls : [] });
     }
 
     // Category tabs: preserve interleaved feed items (news, posts, polls, events, ads, sponsored)
@@ -323,6 +330,11 @@ export default function HomeScreen() {
 
     const mappedCategory = rawCategoryItems
       .filter((item: any) => item?.type !== 'admob_native')
+      .filter((item: any) => {
+        if (!featureFlags.enable_ads && (item?.type === 'ad' || item?.type === 'sponsored')) return false;
+        if (!featureFlags.enable_polls && item?.type === 'poll') return false;
+        return true;
+      })
       .map((item: any, i: number): FeedItem => {
         if (item && item.type && item.data) {
           return item as FeedItem;
@@ -336,7 +348,7 @@ export default function HomeScreen() {
       .filter((item: any) => item?.data);
 
     return mappedCategory;
-  }, [activeCategory, forYouFeed, categoryNewsData, activePolls]);
+  }, [activeCategory, forYouFeed, categoryNewsData, activePolls, featureFlags]);
 
   const isLoading =
     activeCategory === FOR_YOU_ID ? isLoadingHomeScreen : isLoadingCategoryNews;
