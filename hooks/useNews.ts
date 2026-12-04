@@ -22,7 +22,8 @@ export const newsKeys = {
   feed: (filters?: NewsFilters) => ['news', 'feed', filters] as const,
   allFeed: ['news', 'feed', 'all-languages'] as const,
   categories: ['news', 'categories'] as const,
-  categoryNews: (id: number) => ['news', 'category', id] as const,
+  categoryNews: (id: number, languageId?: number) =>
+    ['news', 'category', id, languageId ?? 'default'] as const,
   locationNews: (params: LocationNewsParams) =>
     ['news', 'location', params] as const,
   breaking: ['news', 'breaking'] as const,
@@ -111,10 +112,19 @@ export function useCategories() {
 /**
  * GET /categories/:id/news
  */
-export function useCategoryNews(categoryId: number | null) {
+export function useCategoryNews(categoryId: number | null, languageId?: number) {
   return useQuery({
-    queryKey: newsKeys.categoryNews(categoryId!),
-    queryFn: () => newsApi.getNewsByCategory(categoryId!),
+    queryKey: newsKeys.categoryNews(categoryId!, languageId),
+    queryFn: () =>
+      newsApi.getNewsByCategory(categoryId!, {
+        language_id: languageId,
+        limit: 20,
+        include_ads: true,
+        include_sponsored: true,
+        include_posts: true,
+        include_polls: true,
+        include_events: true,
+      }),
     enabled: categoryId !== null && categoryId > 0,
     staleTime: 1000 * 60 * 5,
     gcTime: 1000 * 60 * 15,

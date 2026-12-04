@@ -7,12 +7,15 @@ import { API_ROUTES } from './routes';
 export interface Language {
   id: number;
   name: string;
+  native_name?: string;
   code: string;
 }
 
 export interface State {
   id: number;
   name: string;
+  localized_name?: string;
+  native_name?: string;
 }
 
 export interface District {
@@ -232,6 +235,8 @@ export const locationApi = {
    */
   getStates: async (params?: {
     search?: string;
+    language_id?: number;
+    lang?: string;
     limit?: number;
     offset?: number;
   }): Promise<State[]> => {

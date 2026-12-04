@@ -22,6 +22,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNewsComments, useAddComment, useDeleteComment, newsKeys } from '@/hooks/useNews';
 import { NewsComment, CommentsPage } from '@/services/api/news';
 import { useAuthStore } from '@/store/authStore';
+import { useBlockedUsersStore } from '@/store/blockedUsersStore';
 import { useCommentCountStore } from '@/store/commentCountStore';
 import { useTheme } from '@/hooks/useTheme';
 import { formatTimeAgo } from '@/utils/formatters';
@@ -549,7 +550,9 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
           ) : (
             <FlatList
               ref={flatListRef}
-              data={comments}
+              data={comments.filter(
+                (c) => !c.user_uid || !useBlockedUsersStore.getState().blockedById[c.user_uid]
+              )}
               keyExtractor={(item, index) => String(item.id ?? `temp-${item.created_at ?? index}`)}
               renderItem={renderComment}
               contentContainerStyle={styles.listContainer}
@@ -559,7 +562,7 @@ export const CommentsModal = ({ visible, onClose, newsUid }: CommentsModalProps)
               initialNumToRender={8}
               maxToRenderPerBatch={8}
               windowSize={5}
-              removeClippedSubviews={Platform.OS === 'android'}
+              removeClippedSubviews={false}
               refreshControl={
                 <RefreshControl
                   refreshing={isRefreshing}

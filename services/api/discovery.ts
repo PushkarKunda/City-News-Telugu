@@ -1,13 +1,11 @@
+import { Platform } from 'react-native';
 import { request } from './client';
 import { API_ROUTES } from './routes';
 import { NewsArticle } from './news';
-import type { Post } from './posts';
 
 // ─── Interfaces ─────────────────────────────────────────────────────────────
 
 export interface DiscoveryHomeResponse {
-  // Since we don't know the exact structure, we use any for now, 
-  // but it usually contains sections like trending, categories, etc.
   [key: string]: any;
 }
 
@@ -17,24 +15,195 @@ export interface Hashtag {
   trending_score?: number;
 }
 
-// ─── Discovery API ──────────────────────────────────────────────────────────
+export type SearchTab = 'all' | 'news' | 'posts' | 'shorts' | 'users' | 'hashtags';
+export type SearchSortBy = 'relevance' | 'latest' | 'popular';
+
+export interface SearchExploreParams {
+  language_id?: number;
+  include_ads?: boolean;
+  platform?: 'android' | 'ios' | 'web';
+}
+
+export interface SearchExploreResponse {
+  trending_searches?: string[];
+  trending_hashtags?: Hashtag[];
+  trending_news?: NewsArticle[];
+  popular_categories?: { id: number; name: string; slug?: string }[];
+  suggested_creators?: {
+    user_uid: string;
+    name?: string;
+    user_name?: string;
+    avatar_url?: string;
+    profile_picture?: string;
+    is_following?: boolean;
+  }[];
+  recent_searches?: { id: number | string; query: string; created_at?: string }[];
+  ad_banner?: any;
+}
+
+export interface SearchSuggestResponse {
+  headlines?: { news_uid?: string; id?: string; title: string }[];
+  hashtags?: Hashtag[];
+  categories?: { id: number; name: string; slug?: string }[];
+  locations?: { id?: number; name: string; type?: string }[];
+  users?: { user_uid: string; name?: string; user_name?: string; avatar_url?: string }[];
+}
+
+export interface UnifiedSearchParams {
+  q?: string;
+  tab?: SearchTab;
+  sort_by?: SearchSortBy;
+  language_id?: number;
+  category_id?: number;
+  state_id?: number;
+  district_id?: number;
+  city_id?: number;
+  start_date?: string;
+  end_date?: string;
+  include_ads?: boolean;
+  platform?: 'android' | 'ios' | 'web';
+  limit?: number;
+  offset?: number;
+}
+
+export interface UnifiedSearchResponse {
+  counts?: Partial<Record<SearchTab, number>>;
+  sections?: {
+    news?: NewsArticle[];
+    posts?: any[];
+    shorts?: any[];
+    users?: any[];
+    hashtags?: Hashtag[];
+  };
+  items?: any[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+  has_next?: boolean;
+  ad_banner?: any;
+}
+
+const currentPlatform = (): 'android' | 'ios' | 'web' => {
+  if (Platform.OS === 'ios') return 'ios';
+  if (Platform.OS === 'web') return 'web';
+  return 'android';
+};
+
+// ─── Discovery & Search API ─────────────────────────────────────────────────
 
 export const discoveryApi = {
   /**
-   * GET /discovery/home
-   * Get Home Feed for Discovery tab
+   * GET /v1/search/explore (fallback: /discovery/explore)
    */
-  getDiscoveryHome: async (limit: number = 20): Promise<DiscoveryHomeResponse> => {
-    return await request<DiscoveryHomeResponse>({
-      url: API_ROUTES.discovery.home,
+  getSearchExplore: async (params?: SearchExploreParams): Promise<SearchExploreResponse> => {
+    const queryParams = {
+      ...(params?.language_id ? { language_id: params.language_id } : {}),
+      include_ads: params?.include_ads ?? true,
+      platform: params?.platform ?? currentPlatform(),
+    };
+    try {
+      return await request<SearchExploreResponse>({
+        url: API_ROUTES.search.explore,
+        method: 'GET',
+        params: queryParams,
+      });
+    } catch {
+      return await request<SearchExploreResponse>({
+        url: API_ROUTES.discovery.explore,
+        method: 'GET',
+        params: queryParams,
+      });
+    }
+  },
+
+  /**
+   * GET /v1/search/suggest
+   */
+  getSearchSuggest: async (
+    q: string,
+    languageId?: number,
+    limit: number = 5
+  ): Promise<SearchSuggestResponse> => {
+    return await request<SearchSuggestResponse>({
+      url: API_ROUTES.search.suggest,
       method: 'GET',
-      params: { limit },
+      params: {
+        q,
+        ...(languageId ? { language_id: languageId } : {}),
+        limit,
+      },
     });
   },
 
   /**
-   * GET /discovery/search
-   * Unified Discovery Search
+   * GET /v1/search
+   */
+  unifiedSearch: async (params: UnifiedSearchParams): Promise<UnifiedSearchResponse> => {
+    return await request<UnifiedSearchResponse>({
+      url: API_ROUTES.search.unified,
+      method: 'GET',
+      params: {
+        ...params,
+        include_ads: params.include_ads ?? true,
+        platform: params.platform ?? currentPlatform(),
+      },
+    });
+  },
+
+  /**
+   * GET /v1/search/history
+   */
+  getSearchHistory: async (limit: number = 15): Promise<{ id: number | string; query: string }[]> => {
+    const res = await request<any>({
+      url: API_ROUTES.search.history,
+      method: 'GET',
+      params: { limit },
+    });
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res?.items)) return res.items;
+    if (Array.isArray(res?.history)) return res.history;
+    return [];
+  },
+
+  /**
+   * DELETE /v1/search/history/{history_id}
+   */
+  deleteSearchHistoryItem: async (historyId: number | string): Promise<void> => {
+    await request({
+      url: API_ROUTES.search.deleteHistoryItem(historyId),
+      method: 'DELETE',
+    });
+  },
+
+  /**
+   * DELETE /v1/search/history
+   */
+  clearSearchHistory: async (): Promise<void> => {
+    await request({
+      url: API_ROUTES.search.history,
+      method: 'DELETE',
+    });
+  },
+
+  /**
+   * GET /discovery/home
+   */
+  getDiscoveryHome: async (
+    limitOrParams: number | { language_id?: number; limit?: number } = 20
+  ): Promise<DiscoveryHomeResponse> => {
+    const params =
+      typeof limitOrParams === 'number'
+        ? { limit: limitOrParams }
+        : { limit: limitOrParams.limit ?? 20, ...(limitOrParams.language_id ? { language_id: limitOrParams.language_id } : {}) };
+    return await request<DiscoveryHomeResponse>({
+      url: API_ROUTES.discovery.home,
+      method: 'GET',
+      params,
+    });
+  },
+
+  /**
+   * GET /content/search (legacy fallback)
    */
   search: async (query: string, limit: number = 20): Promise<any[]> => {
     const res = await request<any>({
@@ -53,7 +222,6 @@ export const discoveryApi = {
 
   /**
    * GET /discovery/category/{category_id}
-   * Explore content by category with pagination
    */
   getCategoryExplore: async (categoryId: number, cursor: string | null = null, limit: number = 20): Promise<any> => {
     return await request<any>({
@@ -65,7 +233,6 @@ export const discoveryApi = {
 
   /**
    * GET /discovery/related
-   * Related content for detail pages
    */
   getRelatedContent: async (contentUid: string, contentType: 'news' | 'post' = 'news', limit: number = 5): Promise<any> => {
     return await request<any>({
@@ -77,13 +244,18 @@ export const discoveryApi = {
 
   /**
    * GET /discovery/trending
-   * Quick trending refresh (news/discovery)
    */
-  getTrending: async (limit: number = 10): Promise<NewsArticle[]> => {
+  getTrending: async (
+    limitOrParams: number | { language_id?: number; limit?: number } = 10
+  ): Promise<NewsArticle[]> => {
+    const params =
+      typeof limitOrParams === 'number'
+        ? { limit: limitOrParams }
+        : { limit: limitOrParams.limit ?? 10, ...(limitOrParams.language_id ? { language_id: limitOrParams.language_id } : {}) };
     const res = await request<any>({
       url: API_ROUTES.discovery.trending,
       method: 'GET',
-      params: { limit },
+      params,
     });
     if (res && Array.isArray(res)) return res;
     if (res && Array.isArray(res.news)) return res.news;
@@ -95,7 +267,6 @@ export const discoveryApi = {
 
   /**
    * GET /posts/hashtags/trending
-   * Get trending hashtags
    */
   getTrendingHashtags: async (limit: number = 10): Promise<Hashtag[]> => {
     const res = await request<any>({
@@ -108,7 +279,6 @@ export const discoveryApi = {
 
   /**
    * GET /posts/hashtags/suggestions
-   * Get hashtag suggestions while typing
    */
   getHashtagSuggestions: async (query: string, limit: number = 10): Promise<Hashtag[]> => {
     const res = await request<any>({
@@ -120,14 +290,13 @@ export const discoveryApi = {
   },
 
   /**
-   * GET /posts/hashtag/{hashtag_name}/posts
-   * Get posts by hashtag
+   * GET /posts/hashtag/{name}/posts
    */
-  getPostsByHashtag: async (hashtagName: string, limit: number = 20): Promise<Post[]> => {
-    return await request<Post[]>({
+  getPostsByHashtag: async (hashtagName: string, limit: number = 20, offset: number = 0): Promise<any> => {
+    return await request<any>({
       url: API_ROUTES.discovery.byHashtag(hashtagName),
       method: 'GET',
-      params: { limit },
+      params: { limit, offset },
     });
   },
 };

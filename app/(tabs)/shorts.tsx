@@ -292,7 +292,7 @@ const YouTubeThumbCard = React.memo(({ item, videoId, isActive, itemHeight, onTo
 
       <BrandWatermark
         corner="top-right"
-        size={84}
+        size={38}
         style={{ top: Math.max(insets.top + 12, 52), right: 12 }}
       />
     </View>
@@ -388,7 +388,7 @@ const NativeVideoItem = React.memo(({ item, isActive, isFocused, appState, shoul
       )}
       <BrandWatermark
         corner="top-right"
-        size={84}
+        size={38}
         style={{ top: Math.max(insets.top + 12, 52), right: 12 }}
       />
     </View>
@@ -758,7 +758,7 @@ export default function ShortsScreen() {
           {/* Brand watermark stays visible above the shared player */}
           <BrandWatermark
             corner="top-right"
-            size={84}
+            size={38}
             style={{ top: insets.top + 12, right: 12 }}
           />
 

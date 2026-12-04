@@ -37,6 +37,9 @@ export interface UserMeResponse {
   auth_provider?: string | null;
   providers?: string[] | null;
   is_google_linked?: boolean;
+  total_posts?: number;
+  posts?: any[];
+  recent_posts?: any[];
 }
 
 /**
@@ -269,12 +272,13 @@ export interface DashboardEngagement {
 export const usersApi = {
   /**
    * GET /user/users/me
-   * Get current user profile (works for both regular users and publishers)
+   * Get current user profile (supports include_posts & post_limit)
    */
-  me: async (): Promise<UserMeResponse> => {
+  me: async (params?: { include_posts?: boolean; post_limit?: number }): Promise<UserMeResponse> => {
     return await request<UserMeResponse>({
       url: API_ROUTES.user.me,
       method: 'GET',
+      params,
     });
   },
 

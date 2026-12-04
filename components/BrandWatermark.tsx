@@ -8,7 +8,7 @@ import { Image } from 'expo-image';
  * Uses the existing monochrome brand mark (PNG) so it renders reliably on
  * every device, and is intentionally large enough to be readable on photos.
  */
-export const WATERMARK_WIDTH = 84;
+export const WATERMARK_WIDTH = 44;
 
 type WatermarkCorner = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right';
 
@@ -30,14 +30,14 @@ const cornerStyles: Record<WatermarkCorner, ViewStyle> = {
 };
 
 const BrandWatermark = React.memo(
-  ({ corner = 'bottom-right', size = WATERMARK_WIDTH, opacity = 0.8, style }: BrandWatermarkProps) => (
+  ({ corner = 'bottom-right', size = WATERMARK_WIDTH, opacity = 0.65, style }: BrandWatermarkProps) => (
     <View
       pointerEvents="none"
       accessible={false}
       style={[styles.container, cornerStyles[corner], { opacity }, style]}
     >
       <Image
-        source={require('../assets/android-icon-monochrome.png')}
+        source={require('../assets/watermark.png')}
         style={{ width: size, height: size }}
         contentFit="contain"
         cachePolicy="memory-disk"

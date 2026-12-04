@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { API_ROUTES } from './routes';
 import { request } from './client';
 import { usersApi } from './users';
@@ -173,6 +174,9 @@ export interface SearchNewsParams {
 export interface CreateNewsPayload {
   title: string;
   summary: string;
+  content?: string;
+  video_url?: string;
+  is_breaking?: boolean;
   image_url?: string;
   language_id?: number;
   user_uid?: string; // Optional if auto-filled from auth
@@ -185,6 +189,9 @@ export interface CreateNewsPayload {
 export interface UpdateNewsPayload {
   title?: string;
   summary?: string;
+  content?: string;
+  video_url?: string;
+  is_breaking?: boolean;
   image_url?: string;
   city_id?: number;
   category_ids?: number[];
@@ -749,11 +756,36 @@ export const newsApi = {
 
   /**
    * GET /categories/:id/news
+   * Returns interleaved feed (news, trending posts, active polls, events, ads, sponsored)
    */
-  getNewsByCategory: async (categoryId: number): Promise<NewsArticle[]> => {
-    return await request<NewsArticle[]>({
+  getNewsByCategory: async (
+    categoryId: number,
+    params?: {
+      language_id?: number;
+      include_ads?: boolean;
+      include_sponsored?: boolean;
+      include_posts?: boolean;
+      include_polls?: boolean;
+      include_events?: boolean;
+      platform?: string;
+      limit?: number;
+      offset?: number;
+    }
+  ): Promise<any> => {
+    return await request<any>({
       url: API_ROUTES.categories.news(categoryId),
       method: 'GET',
+      params: {
+        limit: params?.limit ?? 20,
+        include_ads: params?.include_ads ?? true,
+        include_sponsored: params?.include_sponsored ?? true,
+        include_posts: params?.include_posts ?? true,
+        include_polls: params?.include_polls ?? true,
+        include_events: params?.include_events ?? true,
+        platform: params?.platform ?? (Platform.OS === 'ios' ? 'ios' : 'android'),
+        ...(params?.language_id ? { language_id: params.language_id } : {}),
+        ...(params?.offset !== undefined ? { offset: params.offset } : {}),
+      },
     });
   },
 
@@ -925,8 +957,8 @@ export const newsApi = {
   },
 
   /**
-   * PUT /news/v1/news/:uid
-   * Update existing article (Publisher only)
+   * PATCH / PUT /news/v1/news/:uid
+   * Partial update of an existing article (Publisher/Moderator/Admin)
    */
   update: async (
     uid: string,
@@ -934,20 +966,27 @@ export const newsApi = {
   ): Promise<NewsArticle> => {
     return await request<NewsArticle>({
       url: API_ROUTES.news.byId(uid),
-      method: 'PUT',
+      method: 'PATCH',
       data: payload,
     });
   },
 
   /**
-   * DELETE /news/v1/user/news/:uid
-   * Delete article (Publisher only)
+   * DELETE /v1/news/:uid (fallback: /news/v1/user/news/:uid)
+   * Delete article (Owner/Moderator/Admin)
    */
   delete: async (uid: string): Promise<void> => {
-    await request({
-      url: API_ROUTES.news.deleteNews(uid),
-      method: 'DELETE',
-    });
+    try {
+      await request({
+        url: `/v1/news/${uid}`,
+        method: 'DELETE',
+      });
+    } catch {
+      await request({
+        url: API_ROUTES.news.deleteNews(uid),
+        method: 'DELETE',
+      });
+    }
   },
 
   // ─── ENGAGEMENT ────────────────────────────────────────────────────────

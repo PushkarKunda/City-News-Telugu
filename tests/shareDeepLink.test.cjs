@@ -20,6 +20,7 @@ function parseShareDeepLink(rawUrl) {
 
     const isKnownHost =
       host === 'app.local' ||
+      host === 'hypernews-production.up.railway.app' ||
       host === 'citynewstelugu.com' ||
       host === 'www.citynewstelugu.com';
     if (!isKnownHost) return null;
@@ -36,7 +37,7 @@ function parseShareDeepLink(rawUrl) {
       return { pathname: '/posts/[id]', params: { id } };
     }
 
-    if (section === 'news') {
+    if (section === 'news' || section === 'v1') {
       return { pathname: '/news/[id]', params: { id } };
     }
 
@@ -47,6 +48,14 @@ function parseShareDeepLink(rawUrl) {
 }
 
 test('parses universal news & post share URLs', () => {
+  assert.deepEqual(parseShareDeepLink('https://hypernews-production.up.railway.app/news/och2e5'), {
+    pathname: '/news/[id]',
+    params: { id: 'och2e5' },
+  });
+  assert.deepEqual(parseShareDeepLink('https://hypernews-production.up.railway.app/v1/och2e5'), {
+    pathname: '/news/[id]',
+    params: { id: 'och2e5' },
+  });
   assert.deepEqual(parseShareDeepLink('https://citynewstelugu.com/news/och2e5'), {
     pathname: '/news/[id]',
     params: { id: 'och2e5' },

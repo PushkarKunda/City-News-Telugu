@@ -46,10 +46,9 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
-            { "scheme": "https", "host": "citynewstelugu.com", "pathPrefix": "/news" },
-            { "scheme": "https", "host": "citynewstelugu.com", "pathPrefix": "/posts" },
-            { "scheme": "https", "host": "www.citynewstelugu.com", "pathPrefix": "/news" },
-            { "scheme": "https", "host": "www.citynewstelugu.com", "pathPrefix": "/posts" }
+            { "scheme": "https", "host": "hypernews-production.up.railway.app", "pathPrefix": "/news" },
+            { "scheme": "https", "host": "hypernews-production.up.railway.app", "pathPrefix": "/posts" },
+            { "scheme": "https", "host": "hypernews-production.up.railway.app", "pathPrefix": "/v1" }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
         }

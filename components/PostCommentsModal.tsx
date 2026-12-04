@@ -14,6 +14,7 @@ import {
 import { Icon } from '@/components/ui/icons';
 import { usePostComments, useAddPostComment } from '@/hooks/usePosts';
 import { useTheme } from '@/hooks/useTheme';
+import { useBlockedUsersStore } from '@/store/blockedUsersStore';
 import { formatTimeAgo } from '@/utils/formatters';
 import { useAppAlert } from '@/components/AppAlert';
 import InitialsAvatar from '@/components/InitialsAvatar';
@@ -67,8 +68,13 @@ export const PostCommentsModal = ({ visible, onClose, postUid, onCommentAdded }:
   const { alert, AlertComponent } = useAppAlert();
 
   const [commentText, setCommentText] = useState('');
+  const blockedById = useBlockedUsersStore((s) => s.blockedById);
 
   const { data: comments = [], isLoading, refetch } = usePostComments(postUid);
+  const visibleComments = React.useMemo(
+    () => comments.filter((c: any) => !c.user_uid || !blockedById[c.user_uid]),
+    [comments, blockedById]
+  );
   const { mutate: addComment, isPending: isAdding } = useAddPostComment();
 
   // Refetch comments every time the modal opens so newly posted comments are visible.
@@ -129,7 +135,7 @@ export const PostCommentsModal = ({ visible, onClose, postUid, onCommentAdded }:
             <View style={styles.headerTitleRow}>
               <Icon name="chatbubbles" size={18} color={colors.primary} style={{ marginRight: 8 }} />
               <Text style={[styles.headerTitle, { color: colors.text }]}>
-                Comments ({comments.length})
+                Comments ({visibleComments.length})
               </Text>
             </View>
             <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
@@ -144,14 +150,14 @@ export const PostCommentsModal = ({ visible, onClose, postUid, onCommentAdded }:
             </View>
           ) : (
             <FlatList
-              data={comments}
+              data={visibleComments}
               keyExtractor={(item, index) => String(item.id ?? index)}
               renderItem={renderComment}
               contentContainerStyle={styles.listContainer}
               initialNumToRender={8}
               maxToRenderPerBatch={8}
               windowSize={5}
-              removeClippedSubviews={Platform.OS === 'android'}
+              removeClippedSubviews={false}
               ListEmptyComponent={
                 <View style={styles.emptyContainer}>
                   <Icon name="chatbubbles-outline" size={48} color={colors.textTertiary} />

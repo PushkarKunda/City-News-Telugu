@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Pressable, Animated, AppState
 import { haptics } from '@/utils/haptics';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { Icon } from '@/components/ui/icons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { type Post } from '@/services/api/posts';
@@ -108,6 +109,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
   bottomLift,
 }) => {
   const { colors } = useTheme();
+  const router = useRouter();
 
   // ─── Engagement States ──────────────────────────────────────────────────────
   const [liked, setLiked] = useState(Boolean(post.is_liked));
@@ -566,7 +568,23 @@ const PostCardInner: React.FC<PostCardProps> = ({
             )}
           </View>
 
-          <View style={styles.authorMeta}>
+          <TouchableOpacity
+            style={styles.authorMeta}
+            activeOpacity={0.75}
+            onPress={() => {
+              if (!post.user_uid) return;
+              router.push({
+                pathname: '/user/[id]' as any,
+                params: {
+                  id: post.user_uid,
+                  name: userDisplayName,
+                  userName: post.user_name || '',
+                  avatar: post.user_profile_picture || '',
+                  isFollowing: isFollowing ? '1' : '0',
+                },
+              });
+            }}
+          >
             <View style={styles.authorNameRow}>
               <Text style={styles.authorDisplayName} numberOfLines={1}>
                 {userDisplayName}
@@ -580,7 +598,7 @@ const PostCardInner: React.FC<PostCardProps> = ({
                 {userHandle}
               </Text>
             )}
-          </View>
+          </TouchableOpacity>
         </View>
 
         {/* Media Post Caption (max 3 lines with expander, trailing hashtags stripped) */}

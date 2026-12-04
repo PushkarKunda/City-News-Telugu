@@ -260,16 +260,25 @@ export const API_ROUTES = {
     deviceLimit: '/user-activity/device-limit',                 // GET - Device limit
   },
 
-  // ─── Discovery ──────────────────────────────────────────────────────────────
+  // ─── Discovery & Search ─────────────────────────────────────────────────────
   discovery: {
     home: '/discovery/home',                                     // GET - Get Home Feed
-    search: '/content/search',                                   // GET - Discovery Search
+    explore: '/discovery/explore',                               // GET - Discovery Explore
+    search: '/content/search',                                   // GET - Legacy Discovery Search
     category: (id: number) => `/discovery/category/${id}`,       // GET - Category Explore
     related: '/discovery/related',                               // GET - Related Content
     trending: '/discovery/trending',                             // GET - Trending
     trendingHashtags: '/posts/hashtags/trending',                // GET - Trending Hashtags
     hashtagSuggestions: '/posts/hashtags/suggestions',           // GET - Hashtag Suggestions
     byHashtag: (name: string) => `/posts/hashtag/${name}/posts`, // GET - Posts By Hashtag
+  },
+
+  search: {
+    explore: '/v1/search/explore',                               // GET - Search Explore / Landing
+    suggest: '/v1/search/suggest',                               // GET - Live Typeahead / Autocomplete
+    unified: '/v1/search',                                       // GET - Unified Multi-Tab Search
+    history: '/v1/search/history',                               // GET, DELETE - Search History
+    deleteHistoryItem: (id: number | string) => `/v1/search/history/${id}`, // DELETE - Single History Item
   },
 
   // ─── In-App Notifications ───────────────────────────────────────────────────

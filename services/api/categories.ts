@@ -7,6 +7,8 @@ import { request } from './client';
 export interface Category {
   id: number;
   name: string;
+  localized_name?: string;
+  native_name?: string;
   slug: string;
   image_url?: string;
   color?: string;
@@ -19,10 +21,13 @@ export interface Category {
 export interface CategoryMenuItem {
   id: number;
   name: string;
+  localized_name?: string;
+  native_name?: string;
   slug: string;
   icon?: string;
   color?: string;
   is_active: boolean;
+  news_count?: number;
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -35,12 +40,13 @@ const toSlug = (name: string): string =>
 export const categoriesApi = {
   /**
    * GET /categories/all
-   * Get all categories with full details
+   * Get all categories with language-filtered news_count and localized names
    */
-  getAll: async (): Promise<Category[]> => {
+  getAll: async (params?: { language_id?: number; lang?: string }): Promise<Category[]> => {
     const response = await request<Category[]>({
       url: API_ROUTES.categories.all,
       method: 'GET',
+      params,
     });
 
     return response.map((cat) => ({
@@ -73,21 +79,25 @@ export const categoriesApi = {
 
   /**
    * GET /categories/menu
-   * Get categories for menu/navigation (lightweight)
+   * Get categories for menu/navigation (supports language_id & lang)
    */
-  getMenu: async (): Promise<CategoryMenuItem[]> => {
+  getMenu: async (params?: { language_id?: number; lang?: string }): Promise<CategoryMenuItem[]> => {
     const response = await request<Category[]>({
       url: API_ROUTES.categories.menu,
       method: 'GET',
+      params,
     });
 
     return response.map((cat) => ({
       id: cat.id,
       name: cat.name,
+      localized_name: cat.localized_name,
+      native_name: cat.native_name,
       slug: toSlug(cat.name),
       icon: cat.image_url ?? undefined,
       color: cat.color ?? undefined,
       is_active: cat.is_active,
+      news_count: cat.news_count,
     }));
   },
 

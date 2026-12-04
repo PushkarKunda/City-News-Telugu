@@ -126,7 +126,7 @@ export default function HomeScreen() {
     if (!stillAvailable) setActiveCategory(FOR_YOU_ID);
   }, [activeCategory, homeScreenData?.categories]);
 
-  // Category tab news (pure news only, no ads)
+  // Category tab feed (news + interleaved posts, polls, events, ads, sponsored)
   const {
     data: categoryNewsData = [],
     isLoading: isLoadingCategoryNews,
@@ -134,7 +134,8 @@ export default function HomeScreen() {
     refetch: refetchCategoryNews,
     isRefetching: isRefetchingCategoryNews,
   } = useCategoryNews(
-    typeof activeCategory === 'number' ? activeCategory : null
+    typeof activeCategory === 'number' ? activeCategory : null,
+    prefLanguageId
   );
 
   const isRefreshing =
@@ -306,22 +307,35 @@ export default function HomeScreen() {
       return interleaveFeed(mapped, { polls: activePolls });
     }
 
-    // Category tabs: wrap news articles into FeedItem shape
-    const categoryArticles = Array.isArray(categoryNewsData)
-      ? categoryNewsData
-      : (categoryNewsData as any)?.news && Array.isArray((categoryNewsData as any).news)
-        ? (categoryNewsData as any).news
-        : (categoryNewsData as any)?.data && Array.isArray((categoryNewsData as any).data)
-          ? (categoryNewsData as any).data
-          : [];
+    // Category tabs: preserve interleaved feed items (news, posts, polls, events, ads, sponsored)
+    let rawCategoryItems: any[] = [];
+    if (Array.isArray(categoryNewsData)) {
+      rawCategoryItems = categoryNewsData;
+    } else if (Array.isArray((categoryNewsData as any)?.items)) {
+      rawCategoryItems = (categoryNewsData as any).items;
+    } else if (Array.isArray((categoryNewsData as any)?.feed)) {
+      rawCategoryItems = (categoryNewsData as any).feed;
+    } else if (Array.isArray((categoryNewsData as any)?.news)) {
+      rawCategoryItems = (categoryNewsData as any).news;
+    } else if (Array.isArray((categoryNewsData as any)?.data)) {
+      rawCategoryItems = (categoryNewsData as any).data;
+    }
 
-    return categoryArticles.map(
-      (article: any, i: number): FeedItem => ({
-        type: 'news',
-        data: article,
-        position: i,
+    const mappedCategory = rawCategoryItems
+      .filter((item: any) => item?.type !== 'admob_native')
+      .map((item: any, i: number): FeedItem => {
+        if (item && item.type && item.data) {
+          return item as FeedItem;
+        }
+        return {
+          type: 'news',
+          data: item,
+          position: i,
+        };
       })
-    );
+      .filter((item: any) => item?.data);
+
+    return mappedCategory;
   }, [activeCategory, forYouFeed, categoryNewsData, activePolls]);
 
   const isLoading =

@@ -391,6 +391,12 @@ export default function RootLayout() {
                   }}
                 />
                 <Stack.Screen
+                  name="user/[id]"
+                  options={{
+                    animation: 'slide_from_right',
+                  }}
+                />
+                <Stack.Screen
                   name="(publisher)"
                   options={{
                     animation: 'slide_from_right',

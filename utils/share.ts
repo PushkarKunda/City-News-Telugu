@@ -15,7 +15,8 @@ export type SharePlatform =
   | 'image';
 
 export const SHARE_BRAND = 'City News Telugu';
-export const SHARE_SITE = 'https://citynewstelugu.com';
+export const SHARE_SITE =
+  (process.env.EXPO_PUBLIC_API_BASE_URL || 'https://hypernews-production.up.railway.app').replace(/\/+$/, '');
 
 /** Public web link for a story, used everywhere a share can leave the app. */
 export function buildShareUrl(contentType: ShareContentType, contentId: string): string {
@@ -54,6 +55,7 @@ export function parseShareDeepLink(rawUrl?: string | null): ParsedShareDeepLink 
 
     const isKnownHost =
       host === 'app.local' ||
+      host === 'hypernews-production.up.railway.app' ||
       host === 'citynewstelugu.com' ||
       host === 'www.citynewstelugu.com';
     if (!isKnownHost) return null;
@@ -73,7 +75,7 @@ export function parseShareDeepLink(rawUrl?: string | null): ParsedShareDeepLink 
       };
     }
 
-    if (section === 'news') {
+    if (section === 'news' || section === 'v1') {
       return {
         pathname: '/news/[id]',
         params: { id },

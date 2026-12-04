@@ -728,7 +728,7 @@ const NewsCard = React.memo(
             />
 
             {Boolean(imgSrc) && !isFallbackImage && (
-              <BrandWatermark corner="bottom-left" size={84} style={{ bottom: 10, left: 12 }} />
+              <BrandWatermark corner="bottom-left" size={38} style={{ bottom: 10, left: 12 }} />
             )}
 
             {/* Controls on bottom right of hero image: Report Story + Aa Font Size */}

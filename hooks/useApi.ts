@@ -71,6 +71,8 @@ const mapStateToFrontend = (state: State) => ({
       : String(state.id),
   backendId: state.id,
   name: state.name,
+  localized_name: state.localized_name,
+  native_name: state.native_name,
   code: state.name.toLowerCase() === 'andhra pradesh'
     ? 'AP'
     : state.name.toLowerCase() === 'telangana'
@@ -161,6 +163,7 @@ export function useLanguagesList() {
         id: lang.code,
         backendId: lang.id,
         name: lang.name,
+        native_name: lang.native_name,
         glyph: getGlyphForLanguage(lang.code, lang.name),
       }));
     },
@@ -177,11 +180,11 @@ export function useLanguagesList() {
  * Get all states (12 total)
  * Returns frontend-friendly format with 'ap', 'ts' IDs
  */
-export function useStatesList() {
+export function useStatesList(params?: { language_id?: number; lang?: string }) {
   return useQuery({
-    queryKey: queryKeys.states.list,
+    queryKey: [...queryKeys.states.list, params?.language_id ?? null, params?.lang ?? null] as const,
     queryFn: async () => {
-      const states = await locationApi.getStates();
+      const states = await locationApi.getStates(params);
       return states.map(mapStateToFrontend);
     },
     staleTime: 1000 * 60 * 60,

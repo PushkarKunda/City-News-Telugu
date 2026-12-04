@@ -29,17 +29,21 @@ import { PostCard } from '@/components/PostCard';
 import { PostCommentsModal } from '@/components/PostCommentsModal';
 import { CreatePostModal } from '@/components/CreatePostModal';
 import { useAuthStore } from '@/store/authStore';
+import { useBlockedUsersStore } from '@/store/blockedUsersStore';
 import { useTabBarStore } from '@/store/tabBarStore';
+import { useFollowingFeed } from '@/hooks/useFollow';
+import { useRouter } from 'expo-router';
 import { useImmersiveChrome } from '@/hooks/useImmersiveChrome';
 import { isInvalidOrMockImageUrl } from '@/utils/imageResolver';
 import { type Post } from '@/services/api/posts';
 
-type FilterCategory = 'all' | 'trending' | 'issues' | 'discussions' | 'events';
+type FilterCategory = 'all' | 'following' | 'trending' | 'issues' | 'discussions' | 'events';
 
 const POSTS_HINT_SHOWN_KEY = '@city_news_posts_chrome_hint_shown';
 
 const FILTER_TABS: { key: FilterCategory; label: string; icon: IconName }[] = [
   { key: 'all', label: 'All', icon: 'apps-outline' },
+  { key: 'following', label: 'Following', icon: 'people-outline' },
   { key: 'trending', label: 'Trending', icon: 'flame-outline' },
   { key: 'issues', label: 'Local Issues', icon: 'alert-circle-outline' },
   { key: 'discussions', label: 'Discussions', icon: 'chatbubbles-outline' },
@@ -49,10 +53,13 @@ const FILTER_TABS: { key: FilterCategory; label: string; icon: IconName }[] = [
 export default function PostsScreen() {
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
+  const router = useRouter();
 
   // ─── Zustand v5 fine-grained selectors (prevent re-render loops) ───────────
   const currentUserId = useAuthStore((s) => s.user?.user_uid);
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const userDistrict = useAuthStore((s) => s.user?.district || s.user?.state || 'Your Neighborhood');
+  const blockedById = useBlockedUsersStore((s) => s.blockedById);
 
   // AppState tracking for auto-pausing video
   const [appState, setAppState] = useState<AppStateStatus>(AppState.currentState);
@@ -127,9 +134,16 @@ export default function PostsScreen() {
   const [isSearchActive, setIsSearchActive] = useState(false);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
 
-  // Filter posts based on active category, search query, and selected tag
+  const {
+    data: followingPosts = [],
+    isLoading: isLoadingFollowing,
+    refetch: refetchFollowing,
+  } = useFollowingFeed(isAuthenticated && activeTab === 'following');
+
+  // Filter posts based on active category, search query, selected tag, and blocked users
   const filteredPosts = useMemo(() => {
-    let result = [...allPosts];
+    const baseList = activeTab === 'following' ? followingPosts : allPosts;
+    let result = baseList.filter((p) => !p.user_uid || !blockedById[p.user_uid]);
 
     // Filter by selected tag
     if (selectedTag) {
@@ -187,13 +201,14 @@ export default function PostsScreen() {
         });
         break;
 
+      case 'following':
       case 'all':
       default:
         break;
     }
 
     return result;
-  }, [allPosts, activeTab, searchQuery, selectedTag]);
+  }, [allPosts, followingPosts, activeTab, searchQuery, selectedTag, blockedById]);
 
   // ─── Paging & Viewability ──────────────────────────────────────────────────
   const [activeIndex, setActiveIndex] = useState(0);
@@ -612,19 +627,41 @@ export default function PostsScreen() {
       ) : filteredPosts.length === 0 ? (
         // Friendly Empty State
         <View style={[styles.emptyContainer, { height: pageHeight }]}>
-          <Icon name="chatbubbles-outline" size={60} color="rgba(255,255,255,0.35)" />
+          <Icon
+            name={activeTab === 'following' ? 'people-outline' : 'chatbubbles-outline'}
+            size={60}
+            color="rgba(255,255,255,0.35)"
+          />
           <Text style={styles.emptyTitle}>
-            {searchQuery || selectedTag ? 'No matching posts found' : 'No posts in your area yet'}
+            {activeTab === 'following'
+              ? isLoadingFollowing
+                ? 'Loading following feed...'
+                : isAuthenticated
+                  ? 'No posts from followed creators'
+                  : 'Sign in to see Following feed'
+              : searchQuery || selectedTag
+                ? 'No matching posts found'
+                : 'No posts in your area yet'}
           </Text>
           <Text style={styles.emptySubtitle}>
-            {searchQuery || selectedTag
-              ? 'Try adjusting your search query or removing filters.'
-              : 'Be the first to share an update, question, or news with your local community!'}
+            {activeTab === 'following'
+              ? isAuthenticated
+                ? 'Follow local creators in Discover to see their posts here.'
+                : 'Sign in with Google to follow creators and personalize this feed.'
+              : searchQuery || selectedTag
+                ? 'Try adjusting your search query or removing filters.'
+                : 'Be the first to share an update, question, or news with your local community!'}
           </Text>
           <TouchableOpacity
             style={styles.emptyCreateButton}
             onPress={() => {
-              if (searchQuery || selectedTag) {
+              if (activeTab === 'following') {
+                if (!isAuthenticated) {
+                  router.push('/(auth)/login');
+                } else {
+                  router.push('/(tabs)/discover');
+                }
+              } else if (searchQuery || selectedTag) {
                 setSearchQuery('');
                 setSelectedTag(null);
                 setActiveTab('all');
@@ -634,9 +671,20 @@ export default function PostsScreen() {
             }}
             activeOpacity={0.85}
           >
-            <Icon name="add" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Icon
+              name={activeTab === 'following' ? 'compass-outline' : 'add'}
+              size={18}
+              color="#FFFFFF"
+              style={{ marginRight: 6 }}
+            />
             <Text style={styles.emptyCreateButtonText}>
-              {searchQuery || selectedTag ? 'Clear Filters' : 'Create post'}
+              {activeTab === 'following'
+                ? isAuthenticated
+                  ? 'Discover Creators'
+                  : 'Sign In'
+                : searchQuery || selectedTag
+                  ? 'Clear Filters'
+                  : 'Create post'}
             </Text>
           </TouchableOpacity>
         </View>

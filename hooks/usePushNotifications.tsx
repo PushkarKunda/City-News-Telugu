@@ -95,7 +95,7 @@ const resolveNotificationTarget = (data: Record<string, any>): string => {
     case 'event':
       return eventUid ? `/(tabs)/local?event=${eventUid}` : '/(tabs)/local';
     case 'post':
-      return '/(tabs)/posts';
+      return postUid ? `/posts/${postUid}` : '/(tabs)/posts';
     case 'breaking':
     case 'news':
     case 'alert':
@@ -109,7 +109,7 @@ const resolveNotificationTarget = (data: Record<string, any>): string => {
   }
 
   if (newsUid) return `/news/${newsUid}`;
-  if (postUid) return '/(tabs)/posts';
+  if (postUid) return `/posts/${postUid}`;
   if (pollUid) return `/(tabs)?poll=${pollUid}`;
   if (eventUid) return `/(tabs)/local?event=${eventUid}`;
   if (linkUrl) return linkUrl;
